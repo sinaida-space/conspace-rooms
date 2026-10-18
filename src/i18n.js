@@ -14,7 +14,7 @@ const STRINGS = {
     twTitle: '! Content warning',
     twList: [
       'Flicker, flashes and~sudden colour shifts. For people with photosensitive epilepsy this work may be unsafe; the flicker can be softened in~the~menu.',
-      'Hospital corridors, fear, grief and~the loss of~a~loved one, darkness and~sudden sounds.',
+      'This is a~story of~fear, grief and~losing someone close, with darkness and~sudden sounds. It~may touch something personal and~bring up anxiety.',
       'If~it gets heavy or~your head starts to~spin, stop: Finish is~always on~screen.',
     ],
     consentCopy: 'This experience keeps three tiny notes on~your machine: your graphics quality, your sound volume and~the fact that you have read this. There are no~trackers, no~ad networks, no~cookies sold to~a~stranger. If~you choose gesture mode later, your browser reads the webcam image locally. It~is never recorded and never sent anywhere.',
@@ -445,7 +445,7 @@ const STRINGS = {
     twTitle: '! Предупреждение о~содержании',
     twList: [
       'Мерцание, вспышки и~резкая смена цвета. При светочувствительной эпилепсии эта работа может быть опасна, мерцание можно приглушить в~меню.',
-      'Больничные коридоры, страх, горе и~утрата близкого человека, темнота и~внезапные звуки.',
+      'Это история о~страхе, горе и~утрате близкого, с~темнотой и~внезапными звуками. Она может задеть что-то личное и~вызвать тревогу.',
       'Если станет тяжело или закружится голова, остановись: кнопка «Завершить» всегда на~экране.',
     ],
     consentCopy: 'Эта работа хранит на~твоём устройстве три крошечные записи: настройку качества графики, громкость звука и~отметку, что это окно уже прочитано. Здесь нет трекеров, рекламных сетей и~cookies, проданных чужим людям. Если позже выберешь управление жестами, браузер будет читать изображение с~камеры прямо на~устройстве. Оно нигде не~записывается и~никуда не~отправляется.',
