@@ -295,6 +295,10 @@ body::after {
 }
 .btn-mute.muted { color: var(--dim); }
 
+/* everything under the boot lines waits until they are typed (main.js boot()) */
+.welcome-col > #boot-sequence ~ * { transition: opacity 0.35s ease; }
+.welcome-col.booting > #boot-sequence ~ * { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .welcome-col > #boot-sequence ~ * { transition: none; } }
 #boot-sequence {
   font-size: 0.85em; color: var(--dim); margin-bottom: 1em;
   min-height: 6.5em; white-space: pre-wrap;
