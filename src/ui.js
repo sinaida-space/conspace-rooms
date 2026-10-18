@@ -112,7 +112,6 @@ export class UI {
     await new Promise(res => {
       $('btn-consent')?.addEventListener('click', () => {
         try { localStorage.setItem('conspace-consent', '1'); } catch (e) { /* storage blocked */ }
-        document.body.classList.add('tw-read');   // the warning was just read here: the welcome need not repeat it
         res();
       }, { once: true });
     });
