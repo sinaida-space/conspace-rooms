@@ -157,8 +157,7 @@ Pages copy works as a mirror; `gallery.html` never redirects.
 
 ## Soul path
 
-The labyrinth follows the arc of the SOULS series, from trauma to accepting
-oneself. Distance from spawn picks the zone (`src/zones.js`, blended in the
+The labyrinth follows the arc of the SOULS series, from fear to acceptance. Distance from spawn picks the zone (`src/zones.js`, blended in the
 shaders in `src/materials.js`):
 
 - **Fear** (0–45 m): hospital corridors, green oil paint under whitewash, damp,

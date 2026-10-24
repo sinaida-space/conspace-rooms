@@ -24,7 +24,7 @@ const STRINGS = {
     statement: 'A~collaboration between Sinaida and~UVALISS.',
     disclaimerShort: 'For entertainment only. Not~therapy or~a~psychological or~medical service.',
     aboutTitle: 'What this is',
-    aboutText: 'A~web installation built on~the SOULS series by~UVALISS. The series is~dedicated to~her grandmother and follows a~soul’s path through trauma to~accepting itself. Here that path becomes an~endless labyrinth: eighteen works hang on~its walls, and you meet them in~whatever order the corridors unfold.',
+    aboutText: 'A~web installation built on~the SOULS series by~UVALISS. The series is~dedicated to~her grandmother and follows a~soul’s path from fear to~acceptance. Here that path becomes an~endless labyrinth: eighteen works hang on~its walls, and you meet them in~whatever order the corridors unfold.',
     expectTitle: 'What to~expect',
     expect: [
       'The corridors remember more than they show.',
@@ -457,7 +457,7 @@ const STRINGS = {
     statement: 'Совместный проект Sinaida и~UVALISS.',
     disclaimerShort: 'Только для~развлечения. Не~терапия и~не~психологическая или медицинская услуга.',
     aboutTitle: 'Что это',
-    aboutText: 'Веб-инсталляция по~серии SOULS художницы UVALISS. Серия посвящена её бабушке и~рассказывает о~пути души через травму к~принятию себя. Здесь этот путь стал бесконечным лабиринтом: восемнадцать работ висят на~его стенах, и~ты встречаешь их в~том порядке, в~каком сложатся коридоры.',
+    aboutText: 'Веб-инсталляция по~серии SOULS художницы UVALISS. Серия посвящена её бабушке и~рассказывает о~пути души от~страха к~принятию. Здесь этот путь стал бесконечным лабиринтом: восемнадцать работ висят на~его стенах, и~ты встречаешь их в~том порядке, в~каком сложатся коридоры.',
     expectTitle: 'Чего ждать',
     expect: [
       'Коридоры помнят больше, чем показывают.',
@@ -477,7 +477,7 @@ const STRINGS = {
     bio1: 'Визуальный артист и~цифровой стратег. Работает с~интерактивными проекциями, генеративными системами и~кодом. Эта инсталляция задумана как пространство для блуждания. Решать здесь~нечего.',
     role2: 'Работы: серия~SOULS',
     name2: 'UVALISS (Алиса~Феер)',
-    bio2: 'Визуальный артист из~Санкт-Петербурга. Исследует темы света и~тьмы, детства и~снов. Её~работы помогают заглянуть в~свой внутренний мир и~принять его таким, какой он~есть.',
+    bio2: 'Визуальный артист из~Санкт-Петербурга. Исследует темы света и~тьмы, детства и~снов. Её~работы о~том, как заглянуть в~свой внутренний мир и~принять его таким, какой он~есть.',
     boot: [
       'C:\\CONSPACE>ЗАГРУЖАЮ KERNEL.SYS…',
       'C:\\CONSPACE>МОНТИРУЮ SOULS.DAT…',
