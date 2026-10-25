@@ -1047,7 +1047,7 @@ void main(){
     lit = cloth * (amb * (0.55 + 0.45 * wrap) + d * 0.25) * lo + sheen * 0.16 * vec3(1.0, 0.96, 0.97) * lo;
   }
   if (uGlow > 0.0) {
-    float fl = step(0.12, vnoise(vec2(uTime * 7.0, uSeed)));        // now and then it dies for a blink
+    float fl = step(0.12, vnoise(vec2(uTime * 2.5, uSeed)));        // now and then it dies for a blink (at most 2.5 a second)
     lit += base * uGlow * (0.75 + 0.25 * fl);
   }
   if (vanished(vWorldPos)) discard;
@@ -1218,9 +1218,10 @@ export function createMaterials(quality) {
       const fear = zone ? zone.fear : 1;
       if (active > 0) {
         active -= dt;
-        const s = Math.sin(t * 41.0) * Math.sin(t * 19.0); // two beating sines → hard dips
+        // one slow sine, so the lamp dips at most ~2.4 times a second (WCAG 2.3.1: 3 flashes a second at most; the two beating sines it replaces dipped ~7 times a second)
+        const s = Math.sin(t * 15.0);
         // calm: the lamp dims once and comes back, no stutter
-        shared.uFlickerAmt.value = calm.on ? 1 - 0.55 * Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - active / activeFor))) : (s > 0.15 ? 0.12 : 1.0);
+        shared.uFlickerAmt.value = calm.on ? 1 - 0.55 * Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - active / activeFor))) : (s > 0.3 ? 0.12 : 1.0);
         if (active <= 0) {
           shared.uFlickerAmt.value = 1;
           shared.uFlickerTile.value.set(1e5, 1e5);
