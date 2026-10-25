@@ -1113,7 +1113,7 @@ export function createKitchenRig(scene, renderer, quality) {
       lamp.position.copy(room.lamp);
       tv.position.copy(room.tv);
       lamp.intensity = 5.5 * (0.96 + 0.04 * Math.sin(time * 9.1));
-      tv.intensity = 2.2 * (0.8 + 0.2 * Math.random());          // picture flicker
+      tv.intensity = 2.2 * (0.9 + 0.1 * Math.sin(time * 8.0));   // picture flicker, slow (~1.3 Hz); a random value per frame flashed at frame rate
       fill.intensity = 0.55;
     },
   };
