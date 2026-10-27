@@ -45751,7 +45751,7 @@ class ImageLoader extends Loader {
  *
  * Note that, by convention, cube maps are specified in a coordinate system
  * in which positive-x is to the right when looking up the positive-z axis --
- * in other words, using a left-handed coordinate system. Since three.js uses
+ * using a left-handed coordinate system. Since three.js uses
  * a right-handed coordinate system, environment maps used in three.js will
  * have pos-x and neg-x swapped.
  *
