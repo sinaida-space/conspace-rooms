@@ -26,7 +26,7 @@ Gallery mode runs the piece as an installation, only from a local build on the v
 
 - Project code: Apache License 2.0, © Sinaida Krivchenko.
 - SOULS artworks: © UVALISS (Alisa Feer), all rights reserved.
-- Window views, stairwell pictures and most of the carpets: © Sinaida Krivchenko, made in Midjourney; the rest of the carpets and the runners are drawn in code.
+- Window views, stairwell pictures and most of the carpets: Sinaida Krivchenko, made in Midjourney; the rest of the carpets and the runners are drawn in code.
 - three.js: MIT. MediaPipe: Apache 2.0. Departure Mono: SIL OFL 1.1. Poly Haven models: CC0 1.0.
 
 ## Privacy

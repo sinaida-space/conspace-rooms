@@ -7,6 +7,22 @@
     {
       "source": "/gallery",
       "destination": "/gallery.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/tech",
+      "destination": "/tech.html"
+    },
+    {
+      "source": "/rider",
+      "destination": "/rider.html"
+    },
+    {
+      "source": "/press",
+      "destination": "/press.html"
     }
   ],
   "headers": [
