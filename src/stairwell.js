@@ -176,11 +176,11 @@ function metalTex(w, h, opts) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-const LEAF = [256, 584, { leaf: true }], FRAME = [64, 512, { leaf: false }];
+const SKIN_LEAF = [256, 584, { leaf: true }], SKIN_FRAME = [64, 512, { leaf: false }];
 if (typeof document !== 'undefined') {
   const idle = globalThis.requestIdleCallback || (f => setTimeout(f, 800));
   const paintOne = () => {
-    const kind = [LEAF, FRAME].find(([w, h, o]) => (skinPool.get(`${w}×${h}×${o.leaf}`)?.length ?? 0) < SKIN_VARIANTS);
+    const kind = [SKIN_LEAF, SKIN_FRAME].find(([w, h, o]) => (skinPool.get(`${w}×${h}×${o.leaf}`)?.length ?? 0) < SKIN_VARIANTS);
     if (!kind) return;
     metalTex(...kind).dispose();   // one skin per idle slot, so loading never stalls
     idle(paintOne);
@@ -301,8 +301,8 @@ export function buildStairwell(atmo, imgUrl) {
   g.add(dw.group);
   const pivot = dw.pivot, door = dw.door;
   // reskin as plain rough steel, lit face by face
-  const leafSkin = metalMat(metalTex(...LEAF));
-  const frameSkin = metalMat(metalTex(...FRAME));
+  const leafSkin = metalMat(metalTex(...SKIN_LEAF));
+  const frameSkin = metalMat(metalTex(...SKIN_FRAME));
   const skins = [leafSkin, frameSkin];
   const bulbAt = new THREE.Vector3();
   door.material.map?.dispose(); door.material.dispose(); door.material = leafSkin;
