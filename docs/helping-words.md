@@ -1,4 +1,4 @@
-# CONSPACE ROOMS: shortcuts
+# CONSPACE ROOMS: helping words
 
 Shortcuts for testing the walk, in any keyboard layout.
 
