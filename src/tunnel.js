@@ -1,5 +1,5 @@
 // ── conspace-rooms · tunnel.js ──────────────────────────────────────────────
-// The crossing between stages: no tunnel any more, a veil of fog. Walking
+// The crossing between stages: a veil of fog. Walking
 // through a portal the fog thickens round the visitor until the walls melt
 // into it; while it is thickest the stage changes (its colours blend in
 // zones.js, its things are rebuilt unseen), then the fog thins and the new
@@ -8,8 +8,8 @@
 // a thin wash in the fog's own colour drawn over the finished frame, so the
 // post's glow and the sprites that ignore fog soften too. The walls and their
 // pattern stay in sight the whole time; nothing goes black.
-// The module keeps its old name and API (start, seek, render, active), so the
-// crossing's sound (audio.js) and the checks (tests/portal.mjs) still fit.
+// The API (start, seek, render, active) is shared with the crossing's sound
+// (audio.js) and the checks (tests/portal.mjs).
 import * as THREE from 'three';
 import { calm } from './calm.js';
 
