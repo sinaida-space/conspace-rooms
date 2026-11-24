@@ -99,6 +99,9 @@ const WAY_STEP = 0.3;            // metres per step of the walk foreseen
 const FEAR_TURNS = 0;           // turns of the corridor after the last work, before the door and the portal
 const FEAR_NEXT_WAIT = 25;      // seconds after a work is seen: the next one is due even without the finds
 const FEAR_MAX = 180;           // seconds in fear: the portal opens whatever has been seen, nobody is kept longer
+const MEMORY_MAX = 240;         // seconds in grandmother's zone: the room counts as found and the way into the light opens
+const LIGHT_MAX = 360;          // seconds in the light: every work counts as seen and the ending plays
+const WALK_MAX = 810;           // seconds from the first step: the ending plays wherever the walk is, so a visit stays under 15 minutes
 const FIND_NEAR = 3.0;           // metres: passing this close, looking its way, a thing counts as found
 const KEEP_STILL = 3, KEEP_LINGER = 9, KEEP_FALLBACK = 3;   // a question kept: seconds still, seconds it stays after; none kept: the last three asked
 const ROOM_STILL = 6;            // seconds standing still in grandmother's room before the clock strikes for you
@@ -2056,6 +2059,7 @@ export class SoulPath {
   // Threshold check, run every frame: cheap when nothing is due.
   _maybeSummonPortal(time) {
     const st = this.stage.stage;
+    if (st !== this._stageNow) { this._stageNow = st; this._stageT0 = time; }   // each zone's own clock
     // ?dream=1|2|3 (a sketch to judge): the metal door at once, the visitor set before it
     if (DREAM_PREVIEW && st === 0) {
       if (!this.summonedPortals[1]) this._summonPortal(1, time);
@@ -2078,7 +2082,11 @@ export class SoulPath {
       this._summonStairwell(this.summonedPortals[1], cellOf(this.player.pos.x), cellOf(this.player.pos.y));
     }
     else if (st === 1 && !this.summonedPortals[2] && this.visitedRoom && this.stageSeen[1] >= PORTAL_SEEN_MEMORY) this._summonPortal(2, time);
+    else if (st === 1 && !this.summonedPortals[2] && time - this._stageT0 >= MEMORY_MAX) { this.visitedRoom = true; this._summonPortal(2, time); }
     this._keepPortalNear(time);
+    // the light is kept no longer than LIGHT_MAX, the whole walk no longer than WALK_MAX
+    if (!this.finale && !this._timeUp && (st === 2 && time - this._stageT0 >= LIGHT_MAX
+        || this._fear && time - this._fear.t0 >= WALK_MAX)) { this._timeUp = true; this._cheatFinale(); }
   }
 
   // Candles along the walls are the map. Their colour tells how close you are:
