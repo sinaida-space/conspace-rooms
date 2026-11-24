@@ -100,7 +100,7 @@ const FEAR_TURNS = 0;           // turns of the corridor after the last work, be
 const FEAR_NEXT_WAIT = 25;      // seconds after a work is seen: the next one is due even without the finds
 const FEAR_MAX = 180;           // seconds in fear: the portal opens whatever has been seen, nobody is kept longer
 const MEMORY_MAX = 240;         // seconds in grandmother's zone: the room counts as found and the way into the light opens
-const LIGHT_MAX = 360;          // seconds in the light: every work counts as seen and the ending plays
+const LIGHT_MAX = 360;          // seconds in the light: the ending plays; works not found stay unseen
 const WALK_MAX = 810;           // seconds from the first step: the ending plays wherever the walk is, so a visit stays under 15 minutes
 const FIND_NEAR = 3.0;           // metres: passing this close, looking its way, a thing counts as found
 const KEEP_STILL = 3, KEEP_LINGER = 9, KEEP_FALLBACK = 3;   // a question kept: seconds still, seconds it stays after; none kept: the last three asked
@@ -2086,7 +2086,7 @@ export class SoulPath {
     this._keepPortalNear(time);
     // the light is kept no longer than LIGHT_MAX, the whole walk no longer than WALK_MAX
     if (!this.finale && !this._timeUp && (st === 2 && time - this._stageT0 >= LIGHT_MAX
-        || this._fear && time - this._fear.t0 >= WALK_MAX)) { this._timeUp = true; this._cheatFinale(); }
+        || this._fear && time - this._fear.t0 >= WALK_MAX)) { this._timeUp = true; this._timeUpFinale(); }
   }
 
   // Candles along the walls are the map. Their colour tells how close you are:
@@ -3039,6 +3039,17 @@ export class SoulPath {
       for (const a of this.artworks.list) this.seen.add(a.id);
       this._beginFinale();
     }, wait);
+  }
+
+  // Time is up: the ending plays as 00000 does, but only the works the
+  // visitor really found count as seen.
+  _timeUpFinale() {
+    if (this.finale) return;
+    if (this.artworks.inspecting) this.artworks._closeInspect();
+    this.player.auto = null;
+    const wait = this.stage.set(2) ? 2600 : 0;          // the stage blend takes 2.5 s
+    this.post?.burst(1.4);
+    setTimeout(() => { if (!this.finale) this._beginFinale(); }, wait);
   }
 
   // ── guide ──────────────────────────────────────────────────────────────
