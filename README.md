@@ -19,7 +19,7 @@ A walk-through web installation by [Sinaida](https://sinaida.eu/) and
 [UVALISS](https://uvaliss.ru/) (Alisa Feer). Eighteen works from the SOULS series
 by UVALISS hang in a labyrinth of half-lit rooms that the browser builds as you
 walk. There is no map and no signage. A rose in the corner grows with every work
-you meet; find all eighteen and an arch of roses rises out of the clouds to let you out. Put on headphones
+you meet; once all eighteen are found or the visit's time is up, an arch of roses rises out of the clouds to let you out. Put on headphones
 and go slowly.
 
 ## Content note
@@ -52,7 +52,7 @@ waltz, a tango on a bayan, a 70s estrada ballad, a romance on a guitar.
 
 Artworks usually wait in rooms you have to travel to. This one opens in any
 browser, on a laptop or a phone, and you meet the works alone, at your own pace.
-It keeps nothing about you: no analytics, no accounts, and the camera image
+It keeps no analytics and no accounts: only four local browser settings stay on your device, and the camera image
 never leaves your device.
 
 ## Collaboration
@@ -68,7 +68,7 @@ darkness, childhood and dreams.
 | Action                | Desktop (gestures)         | Desktop (keyboard)          | Mobile (light mode)          |
 |------------------------|-----------------------------|-------------------------------|---------------------------------|
 | Walk                   | one fist (two fists run); the walk keeps to the corridor's middle | W / ↑, S / ↓                  | hold top half of the screen     |
-| Turn                   | point right hand = turn right, point left hand = turn left; heading into a wall, the view turns along the corridor by itself (or round, in a dead end) | ← / →, or mouse look (click to lock); heading into a wall while walking, the view turns along the corridor by itself (or round, in a dead end) | horizontal drag |
+| Turn                   | carry one fist sideways, or point right hand = turn right, point left hand = turn left; heading into a wall, the view turns along the corridor by itself (or round, in a dead end) | ← / →, or mouse look (click to lock); heading into a wall while walking, the view turns along the corridor by itself (or round, in a dead end) | horizontal drag |
 | Zoom                   | both palms open, spread/pinch the two hands | mouse wheel         | two-finger pinch (desktop-touch fallback) |
 | Strafe                 | —                            | A / D                         | —                                |
 | Inspect                | works show themselves when passed, 3 s each; open palm holds | E, click        | tap an artwork                  |
@@ -126,10 +126,10 @@ and the camera on `file://` pages.
 3. Start a server in that folder:
 
    ```
-   python3 -m http.server 4800
+   python3 -m http.server 4800 --bind 127.0.0.1
    ```
 
-   (On Windows: `py -m http.server 4800`. With Node.js: `npx serve -l 4800`.)
+   (On Windows: `py -m http.server 4800 --bind 127.0.0.1`. With Node.js: `npx serve -l tcp://127.0.0.1:4800`.)
 4. Open http://localhost:4800/ in Chrome, Edge or Firefox. `localhost` counts as a
    secure origin, so gesture mode and the camera work there too.
 5. Stop the server with Ctrl+C.
@@ -177,8 +177,8 @@ pins one labyrinth for testing.
 ## Gallery mode
 
 `gallery.html` runs the piece as an installation for a projector or a screen
-with a webcam. It runs only from a local build on the venue's computer
-(`localhost` or a file); on the public site the page only says that gallery mode
+with a webcam. It runs only from a local HTTP server on the venue's computer
+(`localhost` or `127.0.0.1`, at `/gallery.html`); on the public site the page only says that gallery mode
 exists and links to the rider. There are no start screens, menus or buttons and the cursor is hidden.
 An attract screen waits until the webcam sees a face for about a second; then the
 walk starts and the visitor steers with their hands. When nobody has been in front
@@ -254,7 +254,7 @@ opens straight in Russian. All strings live in `src/i18n.js`. The text pages
 ## Support & handoff
 
 - Status: active (maintained by Sinaida Krivchenko)
-- Run locally: `python3 -m http.server 4800`, then open http://localhost:4800/ in Chrome, Edge or Firefox (no build step)
+- Run locally: `python3 -m http.server 4800 --bind 127.0.0.1`, then open http://localhost:4800/ in Chrome, Edge or Firefox (no build step)
 - Offline: the gallery build runs from a local folder with no internet (see Gallery mode)
 - Performance tiers: light mode on touch devices runs at reduced quality (tier 0, tighter draw radius, no post-processing, half-resolution artwork textures)
 - Requirements: WebGL2; a webcam is optional and used only for gesture mode (opt-in)

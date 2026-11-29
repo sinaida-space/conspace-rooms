@@ -93,8 +93,10 @@ void main(){
     float z = viewZ(vUv);
     float r = length((vUv - 0.5) * vec2(1.6, 1.0));
     float amt = smoothstep(0.25, 0.85, r) + 0.6 * smoothstep(uFogFar * 0.3, uFogFar * 0.8, z);
-    vec3 b = (ring(uv, 0.004 * amt) + ring(uv, 0.009 * amt)) * 0.5;
-    c = mix(c, b, clamp(amt, 0.0, 1.0));
+    if (amt > 0.001) {
+      vec3 b = (ring(uv, 0.004 * amt) + ring(uv, 0.009 * amt)) * 0.5;
+      c = mix(c, b, clamp(amt, 0.0, 1.0));
+    }
     c = mix(c, uFogCol, 0.35 * smoothstep(uFogFar * 0.4, uFogFar, z));
   } else if (edge == 3) {
     // C: every silhouette melts a little: where depth jumps, the edge is
@@ -158,9 +160,15 @@ export function createPost(renderer, quality) {
   const dbg = {};   // ?dbg: the phone debug panel switches parts off (debug.js)
 
   function resize() {
-    if (rt) rt.dispose();
+    if (rt) { rt.dispose(); rt = null; }
+    if (!quality.p.post) {
+      uniforms.tScene.value = null;
+      uniforms.tDepth.value = null;
+      return;
+    }
     const dpr = renderer.getPixelRatio();
     const w = Math.round(renderer.domElement.clientWidth * dpr), h = Math.round(renderer.domElement.clientHeight * dpr);
+    if (w <= 0 || h <= 0) return;
     rt = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h) });   // the water reads the depth (water.js)
     rt.texture.colorSpace = THREE.SRGBColorSpace;
     uniforms.tScene.value = rt.texture;
@@ -176,6 +184,7 @@ export function createPost(renderer, quality) {
     black(seconds = 0.3) { blackT = seconds; },
     render(mainScene, mainCam, dt, t, speed) {
       if (!quality.p.post) { renderer.setRenderTarget(null); renderer.render(mainScene, mainCam); return; }
+      if (!rt) { resize(); if (!rt) { renderer.setRenderTarget(null); renderer.render(mainScene, mainCam); return; } }
       glitch = Math.max(0, glitch - dt * 2.2);
       blackT = Math.max(0, blackT - dt);
       uniforms.uBlack.value = blackT > 0 ? 1 : Math.max(0, uniforms.uBlack.value - dt * 6);   // holds, then lets the frame back in a sixth of a second

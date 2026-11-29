@@ -15,7 +15,7 @@ CONSPACE ROOMS is an interactive web installation created by Sinaida Krivchenko 
 
 - It runs in the browser at https://conspace-rooms.vercel.app/ in Russian and English; headphones recommended.
 - Eighteen SOULS works hang in an endless labyrinth generated anew on every visit, moving from Soviet hospital corridors (fear) through a grandmother's flat (memory) to rooms of light (acceptance).
-- Souls ask questions; a rose grows with every work seen; with all eighteen a tunnel of roses ends the walk with a card of the questions asked.
+- Souls ask questions; a rose grows with every work seen; once all eighteen are found or the visit's time is up, a tunnel of roses ends the walk with a card of the questions asked.
 - Controls: keyboard, touch (hold and drag), or hand gestures through the webcam, processed only in the browser.
 - For exhibitions there is a gallery mode, provided to venues as an offline build (see https://conspace-rooms.vercel.app/tech.html).
 

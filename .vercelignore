@@ -1,3 +1,5 @@
 # kept out of the deploy: the site is static and needs none of these
 tests
 tools
+.claude
+dist
