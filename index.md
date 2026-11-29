@@ -16,15 +16,15 @@ Eighteen works from the SOULS series hang in an endless labyrinth of half-lit ro
 - **Memory:** a grandmother's flat, rose wallpaper, rugs on the walls, a velvet lampshade over a table, a television left on.
 - **Acceptance:** pale rooms in milky light, grandmother's kitchen again under glowing linen, works that grow as the corridors widen, a courtyard heard through the windows; near the last work grandmother's waltz plays without the wall and resolves.
 
-Portals move the visitor from one stage to the next. Every visit builds a new labyrinth. Souls in grandmother's room ask questions; a rose in the corner of the screen grows with every work seen, and with all eighteen the world dissolves into clouds, an arch of roses rises on still water, and walking through it ends the walk with a card of the questions the visitor was asked. The music is generated live: lo-fi, synth and muffled techno in the hospital, gramophone waltzes, tangos, estrada and romances in grandmother's world.
+Portals move the visitor from one stage to the next. Every visit builds a new labyrinth. Souls in grandmother's room ask questions; a rose in the corner of the screen grows with every work seen, and once all eighteen are found or the visit's time is up, the world dissolves into clouds, an arch of roses rises on still water, and walking through it ends the walk with a card of the questions the visitor was asked. The music is generated live: lo-fi, synth and muffled techno in the hospital, gramophone waltzes, tangos, estrada and romances in grandmother's world.
 
 ## How to experience it
 
-Open the site in a recent browser with WebGL2, put on headphones and go slowly. Walk with the keyboard (W/S or arrows, Shift to run, E to look closely at a work), with on-screen buttons or by holding and dragging on a touch screen, or with hand gestures through the webcam. A gallery mode for projection installations lives at `/gallery`.
+Open the site in a recent browser with WebGL2, put on headphones and go slowly. Walk with the keyboard (W/S or arrows, Shift to run, E to look closely at a work), with on-screen buttons or by holding and dragging on a touch screen, or with hand gestures through the webcam. For exhibitions, venues receive a local offline build running gallery mode (see the [Gallery rider](https://conspace-rooms.vercel.app/rider.html)).
 
 ## Privacy
 
-No analytics, no accounts, no cookies beyond two local settings. In gesture mode the webcam image is processed only in the browser and never recorded or sent anywhere.
+No analytics, no accounts, no cookies: only four local browser settings stay on your device. In gesture mode the webcam image is processed only in the browser and never recorded or sent anywhere.
 
 ## Credits
 
