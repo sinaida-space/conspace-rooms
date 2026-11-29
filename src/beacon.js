@@ -16,7 +16,8 @@
 // replaces the synthesised voice of that part when it is there; without
 // them it is all made here, and nothing is lost.
 
-const FILES = { radio: 'assets/sounds/beacons/radio.mp3', musicbox: 'assets/sounds/beacons/musicbox.mp3', projector: 'assets/sounds/beacons/projector.mp3' };
+// Add paths here (radio, musicbox, projector) when optional MP3 recordings ship under assets/sounds/beacons/.
+const FILES = {};
 const NEAR = 4, FAR = 60;                     // metres of route: full voice, and nothing beyond
 // the box's waltz, an original tune: [midi, beats], 3/4
 const TUNE = [[69, 1], [72, 1], [76, 1], [74, 1], [72, 1], [71, 1], [72, 1], [69, 1], [64, 1], [69, 3],
@@ -39,6 +40,7 @@ export function createBeacon(audio) {
   async function sample(name) {
     if (name in samples) return samples[name];
     samples[name] = false;
+    if (!FILES[name]) return false;
     try {
       const r = await fetch(FILES[name]);
       if (r.ok) samples[name] = await ctx.decodeAudioData(await r.arrayBuffer());

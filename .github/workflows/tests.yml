@@ -31,5 +31,7 @@ jobs:
       # the runner's own Chrome, software WebGL, tier 0
       - run: npm run smoke
         working-directory: tests
+      - run: npm run gallery
+        working-directory: tests
 
 # Je suis le spectre d'une rose que tu portais hier au bal.

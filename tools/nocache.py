@@ -16,4 +16,4 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
 
-Server(('', int(sys.argv[1])), Handler).serve_forever()
+Server(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
