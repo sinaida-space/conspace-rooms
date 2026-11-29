@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CONSPACE_SEED, solidAtGlobal, CELL, CHUNK, CHUNK_M, chunkRooms, wallSlots } from './world.js';
+import { CONSPACE_SEED, solidAtGlobal, CELL, CHUNK, CHUNK_M, chunkRooms, wallSlots, hash2i, mulberry32 } from './world.js';
 import { t, getLang } from './i18n.js';
 
 // ── conspace-rooms · artworks.js ────────────────────────────────────────────
@@ -21,27 +21,6 @@ const DOLLY_MAX = 2.0;         // and at most: corridors are 2.4 m wide
 const DOLLY_TIME = 0.6;        // seconds
 const AUTO_DIST = 2.6;         // metres: on hands, passing this close to a work shows it by itself
 const AUTO_SHOW = 3;           // seconds each work stays; an open palm holds it longer
-
-// ── deterministic hashing (mirrors world.js's private hash family) ─────────
-function hash2i(seed, x, y) {
-  let h = seed | 0;
-  h = Math.imul(h ^ (x | 0), 0x27d4eb2d);
-  h ^= h >>> 15;
-  h = Math.imul(h ^ (y | 0), 0x85ebca6b);
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35);
-  h ^= h >>> 16;
-  return h >>> 0;
-}
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const DECK_SEED = CONSPACE_SEED ^ 0x5eed5;
 
@@ -728,13 +707,26 @@ export class Artworks {
   }
 
   _setPrompt(candidate) {
-    document.body.classList.toggle('can-inspect', !!candidate);   // wakes the pad's LOOK CLOSER
-    if (!candidate) { this._prompt.classList.remove('visible'); return; }
+    const has = !!candidate;
+    if (has !== this._hadCandidate) {
+      this._hadCandidate = has;
+      document.body.classList.toggle('can-inspect', has);   // wakes the pad's LOOK CLOSER
+    }
+    if (!has) {
+      if (this._promptVisible) { this._promptVisible = false; this._prompt.classList.remove('visible'); }
+      return;
+    }
     const mode = this.player.mode;
-    const touch = matchMedia('(pointer: coarse)').matches;
-    const hint = t(mode === 'hands' ? 'promptHands' : touch ? 'promptPad' : 'promptKeys');
-    this._prompt.textContent = hint;
-    this._prompt.classList.add('visible');
+    if (this._isCoarse === undefined) this._isCoarse = matchMedia('(pointer: coarse)').matches;
+    const hint = t(mode === 'hands' ? 'promptHands' : this._isCoarse ? 'promptPad' : 'promptKeys');
+    if (hint !== this._lastHint) {
+      this._lastHint = hint;
+      this._prompt.textContent = hint;
+    }
+    if (!this._promptVisible) {
+      this._promptVisible = true;
+      this._prompt.classList.add('visible');
+    }
   }
 
   _openInspect(a) {

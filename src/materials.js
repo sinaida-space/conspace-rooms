@@ -224,12 +224,25 @@ float lampVis(vec3 P, vec3 N, vec2 lamp){
 // Open floor around P: 0 hard against a wall, 1 a metre clear.
 float openness(vec2 xz){ return smoothstep(0.0, 1.0, wallDist(xz)); }
 
+// Crystal flecks from one chandelier fixture, reusing the visibility trace
+// already computed for its diffuse light.
+vec3 fleckAt(vec3 P, vec3 N, vec2 cellL, vec2 pc, float vis){
+  vec3 L = P - vec3(pc.x, PANEL_Y - 0.2, pc.y);
+  float d = length(L);
+  vec3 dir = L / max(d, 1e-3);
+  vec2 sph = vec2(atan(dir.z, dir.x), asin(clamp(dir.y, -1.0, 1.0))) * 30.0;   // even in every direction: dots, not streaks
+  float fleck = pow(vnoise(sph + cellL * 3.7), 34.0);            // few, and small
+  vec3 tint = mix(vec3(1.0, 0.66, 0.4), vec3(1.0, 0.84, 0.6), vnoise(vec2(atan(dir.z, dir.x) * 5.0, dir.y * 9.0)));   // warm, candle-gold
+  return tint * fleck * 1.1 / (1.0 + d * d * 0.6) * max(dot(N, -dir), 0.0) * vis;
+}
+
 // The 3×3 nearest fixtures around P: centre of each lamp cell, in metres.
-// Summed diffuse illumination at P (normal N).
-vec3 fixtureLight(vec3 P, vec3 N, vec3 lightCol){
-  vec3 acc = vec3(0.0);
+// Summed diffuse illumination and optional crystal flecks at P (normal N) in one pass.
+void fixtureLight(vec3 P, vec3 N, vec3 lightCol, out vec3 diff, out vec3 flecks){
+  diff = vec3(0.0); flecks = vec3(0.0);
   float bx, bz;
   int ix = nearestLine(P.x / ${CELL.toFixed(2)}, bx), iz = nearestLine(P.z / ${CELL.toFixed(2)}, bz);
+  bool wantFlecks = uZone.y >= 0.01;
   for (int dz = -1; dz <= 1; dz++) {
     for (int dx = -1; dx <= 1; dx++) {
       vec2 cellL = vec2(bx + LINES[ix + dx], bz + LINES[iz + dz]);
@@ -238,35 +251,15 @@ vec3 fixtureLight(vec3 P, vec3 N, vec3 lightCol){
       float dist = length(L);
       float atten = 1.0 / (1.0 + 0.16 * dist + 0.10 * dist * dist);
       float ndl = max(dot(N, L / max(dist, 1e-3)), 0.0) * 0.7 + 0.3; // soft wrap
-      float fl = lampVis(P, N, pc) * chandelierK(cellL);
+      float vis = lampVis(P, N, pc);
+      float ck = chandelierK(cellL);
+      float fl = vis * ck;
       if (abs(cellL.x - uFlickerTile.x) < 0.5 && abs(cellL.y - uFlickerTile.y) < 0.5) fl *= uFlickerAmt;
-      acc += wayCol(pc, lightCol) * atten * ndl * fl;             // footstep boost lives on the fixtures themselves (ceiling)
+      diff += wayCol(pc, lightCol) * atten * ndl * fl;             // footstep boost lives on the fixtures themselves (ceiling)
+      if (wantFlecks && ck >= 1.0) flecks += fleckAt(P, N, cellL, pc, vis);
     }
   }
-  return acc;
-}
-// Specular highlights from the same fixtures (Blinn-Phong). V points to the
-// eye; shin is the material's tightness, so glossy oil paint gets sharp
-// streaks of reflected tube and satin wallpaper a soft sheen.
-vec3 fixtureSpec(vec3 P, vec3 N, vec3 V, vec3 lightCol, float shin){
-  vec3 acc = vec3(0.0);
-  float bx, bz;
-  int ix = nearestLine(P.x / ${CELL.toFixed(2)}, bx), iz = nearestLine(P.z / ${CELL.toFixed(2)}, bz);
-  for (int dz = -1; dz <= 1; dz++) {
-    for (int dx = -1; dx <= 1; dx++) {
-      vec2 cellL = vec2(bx + LINES[ix + dx], bz + LINES[iz + dz]);
-      vec2 pc = (cellL + 0.5) * ${CELL.toFixed(2)};
-      vec3 L = vec3(pc.x, PANEL_Y - 0.05, pc.y) - P;
-      float dist = length(L);
-      L /= max(dist, 1e-3);
-      float atten = 1.0 / (1.0 + 0.16 * dist + 0.10 * dist * dist);
-      float fl = lampVis(P, N, pc) * chandelierK(cellL);
-      if (abs(cellL.x - uFlickerTile.x) < 0.5 && abs(cellL.y - uFlickerTile.y) < 0.5) fl *= uFlickerAmt;
-      vec3 H = normalize(L + V);
-      acc += wayCol(pc, lightCol) * atten * fl * pow(max(dot(N, H), 0.0), shin) * step(0.0, dot(N, L));
-    }
-  }
-  return acc;
+  flecks *= uZone.y;
 }
 // Warm, trembling light of the nearest candles on whatever surface is near
 // them: short reach, soft wrap, so a wall glows beside a candle and the
@@ -287,35 +280,13 @@ vec3 candleLight(vec3 P, vec3 N){
   return acc * (1.0 - 0.7 * uZone.z);               // on pale cloud a flame's glow would blow out
 }
 
-// Crystal throws the light about: round each chandelier the walls, floor
-// and ceiling are strewn with small bright flecks, a little prismatic,
-// thinning with distance and stopped by walls like the light itself.
-vec3 crystalFlecks(vec3 P, vec3 N){
-  if (uZone.y < 0.01) return vec3(0.0);
-  vec3 acc = vec3(0.0);
+// Diffuse, specular and optional crystal flecks from the same 3×3 fixtures in one pass
+// (sharing the lamp search and wall visibility trace avoids redundant raymarching).
+void fixtureLightSpec(vec3 P, vec3 N, vec3 V, vec3 lightCol, float shin, bool includeFlecks, out vec3 diff, out vec3 spec, out vec3 flecks){
+  diff = vec3(0.0); spec = vec3(0.0); flecks = vec3(0.0);
   float bx, bz;
   int ix = nearestLine(P.x / ${CELL.toFixed(2)}, bx), iz = nearestLine(P.z / ${CELL.toFixed(2)}, bz);
-  for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-    vec2 cellL = vec2(bx + LINES[ix + dx], bz + LINES[iz + dz]);
-    if (chandelierK(cellL) < 1.0) continue;                         // only a chandelier scatters
-    vec2 pc = (cellL + 0.5) * ${CELL.toFixed(2)};
-    vec3 L = P - vec3(pc.x, PANEL_Y - 0.2, pc.y);
-    float d = length(L);
-    vec3 dir = L / max(d, 1e-3);
-    vec2 sph = vec2(atan(dir.z, dir.x), asin(clamp(dir.y, -1.0, 1.0))) * 30.0;   // even in every direction: dots, not streaks
-    float fleck = pow(vnoise(sph + cellL * 3.7), 34.0);            // few, and small
-    vec3 tint = mix(vec3(1.0, 0.66, 0.4), vec3(1.0, 0.84, 0.6), vnoise(vec2(atan(dir.z, dir.x) * 5.0, dir.y * 9.0)));   // warm, candle-gold
-    acc += tint * fleck * 1.1 / (1.0 + d * d * 0.6) * max(dot(N, -dir), 0.0) * lampVis(P, N, pc);
-  }
-  return acc * uZone.y;
-}
-
-// Diffuse and specular from the same 3×3 fixtures in one pass (walls need
-// both; sharing the lamp search and attenuation halves the cost).
-void fixtureLightSpec(vec3 P, vec3 N, vec3 V, vec3 lightCol, float shin, out vec3 diff, out vec3 spec){
-  diff = vec3(0.0); spec = vec3(0.0);
-  float bx, bz;
-  int ix = nearestLine(P.x / ${CELL.toFixed(2)}, bx), iz = nearestLine(P.z / ${CELL.toFixed(2)}, bz);
+  bool wantFlecks = includeFlecks && uZone.y >= 0.01;
   for (int dz = -1; dz <= 1; dz++) {
     for (int dx = -1; dx <= 1; dx++) {
       vec2 cellL = vec2(bx + LINES[ix + dx], bz + LINES[iz + dz]);
@@ -324,14 +295,18 @@ void fixtureLightSpec(vec3 P, vec3 N, vec3 V, vec3 lightCol, float shin, out vec
       float dist = length(L);
       L /= max(dist, 1e-3);
       float atten = 1.0 / (1.0 + 0.16 * dist + 0.10 * dist * dist);
-      float fl = lampVis(P, N, pc) * chandelierK(cellL);
+      float vis = lampVis(P, N, pc);
+      float ck = chandelierK(cellL);
+      float fl = vis * ck;
       if (abs(cellL.x - uFlickerTile.x) < 0.5 && abs(cellL.y - uFlickerTile.y) < 0.5) fl *= uFlickerAmt;
       vec3 c = wayCol(pc, lightCol) * atten * fl;
       float nl = dot(N, L);
       diff += c * (max(nl, 0.0) * 0.7 + 0.3);
       spec += c * pow(max(dot(N, normalize(L + V)), 0.0), shin) * step(0.0, nl);
+      if (wantFlecks && ck >= 1.0) flecks += fleckAt(P, N, cellL, pc, vis);
     }
   }
+  flecks *= uZone.y;
 }
 
 // Light scattered in the air under the fixtures in sight: the glow of each
@@ -540,15 +515,15 @@ void main(){
   vec3 L = zoneLight(z);
   vec3 V = normalize(cameraPosition - vWorldPos);
   float shin = mix(18.0, 60.0, z.x);                    // oil paint is tight, paper broad
-  vec3 dSum, sSum;
-  fixtureLightSpec(vWorldPos, Nb, V, L, shin, dSum, sSum);
+  vec3 dSum, sSum, flk;
+  fixtureLightSpec(vWorldPos, Nb, V, L, shin, true, dSum, sSum, flk);
   vec3 cl = candleLight(vWorldPos, Nb);
   float open = openness(vWorldPos.xz + N.xz * 1.2);    // a wall facing a hall gets more bounce than one in a slot
   vec3 diffuse = col * (dSum + 0.04 * L * (0.5 + open) + z.y * FILL_MEM * 1.6 + z.z * FILL_ACC * (1.0 + 0.7 * uProgress) + cl) * ao;   // more morning light with every work found
   vec3 spec = sSum * gloss * mix(0.25, 0.9, z.x) * ao;
   vec3 lit = rolloff(diffuse + spec + cl * 0.05 * ao); // a little warm haze on the plaster right by a flame
   lit += z.z * 0.03 * LIGHT_ACC;                       // a little light from inside the cloud
-  lit += hazeGlow(vWorldPos, L) + crystalFlecks(vWorldPos, Nb);
+  lit += hazeGlow(vWorldPos, L) + flk;
   // the water's light on the lower wall: strongest just above the surface,
   // gone by about 1.2 m; only where the floor in front of it is wet
   if (uWater.y > 0.001) {
@@ -721,9 +696,11 @@ void main(){
   float open = openness(p);
   col *= mix(mix(0.5, 0.8, z.z), 1.0, smoothstep(0.0, 0.55, wallDist(p)));   // contact shadow: the floor darkens into every wall foot, softly in the light
   vec3 clf = candleLight(vWorldPos, N);
-  vec3 lit = rolloff(col * (fixtureLight(vWorldPos, N, L) + 0.04 * L * (0.5 + open) + z.y * FILL_MEM * 1.2 + z.z * FILL_ACC * 0.8 * (1.0 + 0.9 * uProgress) + clf) + clf * 0.04);
+  vec3 dFloor, flkFloor;
+  fixtureLight(vWorldPos, N, L, dFloor, flkFloor);
+  vec3 lit = rolloff(col * (dFloor + 0.04 * L * (0.5 + open) + z.y * FILL_MEM * 1.2 + z.z * FILL_ACC * 0.8 * (1.0 + 0.9 * uProgress) + clf) + clf * 0.04);
   lit += z.z * 0.05 * LIGHT_ACC;
-  lit += hazeGlow(vWorldPos, L) + crystalFlecks(vWorldPos, N);
+  lit += hazeGlow(vWorldPos, L) + flkFloor;
   if (uWater.y > 0.001) {
     float wa = uWater.y;
     lit *= mix(vec3(1.0), uTier > 0 ? vec3(0.95, 0.95, 0.97) : vec3(0.9, 0.89, 0.93), under * wa) * (1.0 - 0.1 * halo * wa);   // tiers 1-2: the water's own depth does the rest
@@ -851,7 +828,9 @@ void main(){
   matte *= pow(vAO, 1.8);                                             // corner shadow
 
   vec3 L = zoneLight(z);
-  vec3 lit = rolloff(matte * (0.12 * L + fixtureLight(vWorldPos, vec3(0.0, -1.0, 0.0), L) * 0.5 + z.z * FILL_ACC * 0.85 * (1.0 + 0.9 * uProgress)));
+  vec3 dCeil, flkCeil;
+  fixtureLight(vWorldPos, vec3(0.0, -1.0, 0.0), L, dCeil, flkCeil);
+  vec3 lit = rolloff(matte * (0.12 * L + dCeil * 0.5 + z.z * FILL_ACC * 0.85 * (1.0 + 0.9 * uProgress)));
   lit += z.z * 0.08 * LIGHT_ACC;
   // the ceiling around the nearest fixture catches its light (measured to
   // that fixture, not to this cell, so the glow is round, never a square)
@@ -878,7 +857,7 @@ void main(){
   float body = step(0.001, fx.r + fx.g + fx.b + fx.a);
   vec3 col = mix(lit, fx.rgb * (0.3 + 0.7 * L), body * 0.9);  // housing / shade
   col += L * 2.4 * fx.a * fl * boost;                          // emitted light
-  col += hazeGlow(vWorldPos, L) + crystalFlecks(vWorldPos, vec3(0.0, -1.0, 0.0));
+  col += hazeGlow(vWorldPos, L) + flkCeil;
   if (uWater.y > 0.001 && uTier > 0)                    // far fainter and wider, from the water below
     col += LIGHT_ACC * min(waveCaustic(p * 0.3, uWater.z * 0.7) * 0.035, 0.07) * waterDamp(p, uWater) * uWater.y;
   if (uFogTop > 0 && z.z > 0.001) col = mix(col, topFogCol(vWorldPos), z.z);   // no ceiling to see: only fog
@@ -1016,8 +995,8 @@ void main(){
     base *= 1.0 - 0.28 * uRust * smoothstep(0.4, 0.8, fbm(q * 2.3 + 7.0, 3));                  // grime
   }
   vec3 V = normalize(cameraPosition - vWorldPos);
-  vec3 d, s;
-  fixtureLightSpec(vWorldPos, N, V, L, 48.0, d, s);
+  vec3 d, s, flkProp;
+  fixtureLightSpec(vWorldPos, N, V, L, 48.0, false, d, s, flkProp);
   vec3 cl = candleLight(vWorldPos, N) * 0.4;          // a flame beside a thing warms it, it must not make it a beacon
   float ao = mix(0.5, 1.0, smoothstep(0.0, 0.3, vWorldPos.y));    // contact shade on the floor
   vec3 lit = base * (d + 0.05 * L + z.y * FILL_MEM * 1.4 + cl) * ao + s * vCol.a * ao * (1.0 - rusted);   // rust has no shine
