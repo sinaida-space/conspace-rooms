@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --import ./register.mjs --test",
-    "smoke": "node smoke.mjs"
+    "smoke": "node smoke.mjs",
+    "gallery": "node gallery.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.55.0"

@@ -3,9 +3,9 @@
 // keep getting HTML. Static files are served before rewrites on Vercel, so
 // this has to happen here, ahead of them.
 
-export const config = { matcher: ['/', '/index.html', '/tech.html'] };
+export const config = { matcher: ['/', '/index.html', '/tech', '/tech.html'] };
 
-const TWINS = { '/': '/index.md', '/index.html': '/index.md', '/tech.html': '/tech.md' };
+const TWINS = { '/': '/index.md', '/index.html': '/index.md', '/tech': '/tech.md', '/tech.html': '/tech.md' };
 
 export default async function middleware(request) {
   const accept = request.headers.get('accept') || '';

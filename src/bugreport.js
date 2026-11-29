@@ -27,13 +27,17 @@ function keepError(msg) {
 export function installBugReport() {
   addEventListener('error', e => keepError(e.message || e.error));
   addEventListener('unhandledrejection', e => keepError('promise: ' + (e.reason?.message || e.reason)));
+  const fmt = a => a.map(x => x instanceof Error ? x.message : String(x)).join(' ');
   const origErr = console.error.bind(console), origWarn = console.warn.bind(console);
-  console.error = (...a) => { keepError(a.map(String).join(' ')); origErr(...a); };
-  console.warn = (...a) => { keepError('warn: ' + a.map(String).join(' ')); origWarn(...a); };
+  console.error = (...a) => { keepError(fmt(a)); origErr(...a); };
+  console.warn = (...a) => { keepError('warn: ' + fmt(a)); origWarn(...a); };
 
   let taps = [];
   addEventListener('keydown', e => {
-    if (overlay) { if (keyCode(e) !== 'KeyR') close(); return; }
+    if (overlay) {
+      if (keyCode(e) !== 'KeyR') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      return;
+    }
     if (keyCode(e) !== 'KeyR' || e.repeat) return;
     const now = performance.now();
     taps = taps.filter(tm => now - tm < TAP_WINDOW).concat(now);
@@ -44,10 +48,12 @@ export function installBugReport() {
 // the WebGL canvas to copy the frame from
 export function setBugSource(canvas) { source = canvas; }
 
-// called once per frame from the render loop
+// called once per frame from the render loop with raw frame time
 export function bugTick(dt) {
-  dts.push(dt);
-  if (dts.length > 300) dts.shift();
+  if (dt > 0 && dt <= 5) {
+    dts.push(dt);
+    if (dts.length > 300) dts.shift();
+  }
   const h = window.__app?.player?.hand;
   if (h?.present) {
     const k = [h.left || '', h.right || '', h.bothFists && 'fists2', h.anyFist && 'fist', h.pointLeft && 'ptL', h.pointRight && 'ptR', h.stopped && 'palms'].filter(Boolean).join(' ') || 'hands';
@@ -117,6 +123,7 @@ function show() {
   const url = c.toDataURL('image/png');
 
   const ru = getLang() === 'ru';
+  const inGallery = document.body.classList.contains('gallery');
   overlay = document.createElement('div');
   overlay.id = 'bug-report';
   overlay.setAttribute('role', 'dialog');
@@ -128,8 +135,8 @@ function show() {
   const say = document.createElement('p');
   say.style.margin = '0';
   say.textContent = ru
-    ? 'Сделайте скриншот этого экрана и пришлите Зинаиде или Алисе. Картинка также сохранена в Загрузки.'
-    : 'Take a screenshot of this screen and send it to Sinaida or Alisa. The picture is also saved to Downloads.';
+    ? (inGallery ? 'Сделайте скриншот этого экрана и пришлите Зинаиде или Алисе.' : 'Сделайте скриншот этого экрана и пришлите Зинаиде или Алисе. Картинка также сохранена в Загрузки.')
+    : (inGallery ? 'Take a screenshot of this screen and send it to Sinaida or Alisa.' : 'Take a screenshot of this screen and send it to Sinaida or Alisa. The picture is also saved to Downloads.');
   const img = new Image();
   img.src = url; img.alt = 'bug report';
   Object.assign(img.style, { maxWidth: '100%', maxHeight: 'calc(100% - 90px)', objectFit: 'contain' });
@@ -142,11 +149,13 @@ function show() {
   clearTimeout(closeTimer);
   closeTimer = setTimeout(close, CLOSE_AFTER);
 
-  try {
-    const aEl = document.createElement('a');
-    aEl.href = url; aEl.download = `conspace-bug-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-    document.body.appendChild(aEl); aEl.click(); aEl.remove();
-  } catch (e) { /* the screenshot on screen is enough */ }
+  if (!inGallery) {
+    try {
+      const aEl = document.createElement('a');
+      aEl.href = url; aEl.download = `conspace-bug-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+      document.body.appendChild(aEl); aEl.click(); aEl.remove();
+    } catch (e) { /* the screenshot on screen is enough */ }
+  }
 }
 
 function close() {
