@@ -99,8 +99,8 @@ export class UI {
   }
 
   // Consent and content-warning gate before the welcome screen, on every visit:
-  // the warnings and the entertainment-only line are read each time. Once
-  // consent is stored, the typed boot is skipped so a return is quick.
+  // the warnings and the content note are read each time. Once consent is
+  // stored, the typed boot is skipped so a return is quick.
   async gateConsent() {
     let consented = false;
     try { consented = localStorage.getItem('conspace-consent') === '1'; } catch (e) { /* storage blocked */ }
@@ -155,7 +155,7 @@ export class UI {
     return new Promise(res => {
       const row = document.createElement('div');
       el.appendChild(row);
-      let i = fast && matchMedia('(prefers-reduced-motion: reduce)').matches ? text.length : 0;
+      let i = matchMedia('(prefers-reduced-motion: reduce)').matches ? text.length : 0;
       const step = () => {
         row.textContent = text.slice(0, i);
         if (i < text.length) { i += fast ? 2 : 1; setTimeout(step, fast ? 8 : 14); }
@@ -250,6 +250,7 @@ export class UI {
   }
 
   showWebglError() {
+    $('lang-gate')?.classList.add('hidden');
     $('cookie-gate')?.classList.add('hidden');
     $('welcome')?.classList.add('hidden');
     $('webgl-error')?.classList.remove('hidden');
@@ -442,7 +443,7 @@ export class UI {
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && at.type === 'range') e.stopImmediatePropagation();
     }, true);
     menuBtn.addEventListener('click', e => { e.stopPropagation(); setMenu(menu.classList.contains('hidden')); });
-    menu.addEventListener('click', () => setMenu(false));
+    menu.addEventListener('click', e => { if (e.target.closest('#vol')) return; setMenu(false); });
     addEventListener('pointerdown', e => { if (!toolbar.contains(e.target)) setMenu(false); });
     addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
@@ -469,6 +470,7 @@ export class UI {
     };
     addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (document.querySelector('.dialog') || !$('farewell')?.classList.contains('hidden')) return;
       if (keyCode(e) === 'Tab') {
         e.preventDefault();
         if (!e.repeat) setMenu(menu.classList.contains('hidden'), true);
@@ -536,10 +538,10 @@ export class UI {
     }
   }
 
-  // Terminal-styled yes/no dialog. Resolves true on Yes/Enter, false on
-  // No/Escape/backdrop click.
+  // Terminal-styled yes/no dialog. Resolves true on Yes, false on No/Escape/backdrop click.
   confirmDialog(text) {
     return new Promise(res => {
+      const prevFocus = document.activeElement;
       const wrap = document.createElement('div');
       wrap.className = 'dialog';
       wrap.innerHTML = `<div class="dialog-box" role="alertdialog" aria-modal="true">
@@ -551,10 +553,20 @@ export class UI {
       wrap.querySelector('.dialog-text').textContent = text;
       document.body.appendChild(wrap);
       document.exitPointerLock?.();
-      const done = v => { removeEventListener('keydown', onKey, true); wrap.remove(); res(v); };
+      const buttons = [...wrap.querySelectorAll('button')];
+      const done = v => {
+        removeEventListener('keydown', onKey, true);
+        wrap.remove();
+        prevFocus?.focus?.({ preventScroll: true });
+        res(v);
+      };
       const onKey = e => {
-        if (keyCode(e) === 'Escape') { e.stopPropagation(); done(false); }
-        if (keyCode(e) === 'Enter') { e.stopPropagation(); done(true); }
+        if (keyCode(e) === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+        else if (keyCode(e) === 'Tab') {
+          e.preventDefault(); e.stopPropagation();
+          const i = buttons.indexOf(document.activeElement);
+          buttons[(i + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus({ preventScroll: true });
+        }
       };
       addEventListener('keydown', onKey, true);
       wrap.addEventListener('click', e => {
@@ -562,7 +574,7 @@ export class UI {
         if (b) done(b.dataset.v === '1');
         else if (e.target === wrap) done(false);
       });
-      wrap.querySelector('[data-v="1"]').focus({ preventScroll: true });
+      buttons[0]?.focus({ preventScroll: true });
     });
   }
 
