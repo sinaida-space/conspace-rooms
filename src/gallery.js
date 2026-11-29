@@ -28,76 +28,190 @@ const num = (k, d, lo, hi) => {
 };
 
 export function createGallery() {
-  const params = { idle: num('idle', 40, 5, 600), card: num('card', 25, 5, 300), volume: num('volume', 0.9, 0, 1) };
+  const params = {
+    idle: num('idle', 40, 5, 600),
+    card: num('card', 25, 5, 300),
+    volume: num('volume', 0.9, 0, 1),
+    camWait: num('camwait', 8, 1, 60),
+  };
   const attract = document.getElementById('attract');
   const line = document.getElementById('attract-line');
   const note = document.getElementById('attract-note');
-  let hands = null, cameraOk = false, noCamera = false;
+  // Single owner of camera state: off -> requesting -> loading -> ready | error.
+  // gen invalidates in-flight camera requests on retry, cancel or fallback.
+  let state = 'off';
+  let gen = 0;
+  let hands = null;
+  let waitTimer = null;
+  let entered = false;
+  let fallbackReady = false;
+  let onWalkUpdate = null;
+  let onWalkError = null;
+  let lastActivity = performance.now();
+  let watchTimer = null;
 
   const show = (text) => { if (text) line.textContent = text; attract.classList.remove('gone'); };
   const hide = () => attract.classList.add('gone');
+  const clearWait = () => { if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; } };
+  const stopStream = s => { try { s?.getTracks().forEach(tr => tr.stop()); } catch (e) {} };
+  const setStatus = (next, text) => {
+    state = next;
+    attract.dataset.cameraState = next;
+    if (text !== undefined) line.textContent = text;
+  };
+  const touchActivity = () => { lastActivity = performance.now(); };
+
+  function handleCameraError(myGen, err, isInit) {
+    if (myGen !== gen) return;
+    clearWait();
+    const prev = hands;
+    hands = null;
+    prev?.stop();
+    setStatus('error');
+    if (entered) {
+      touchActivity();
+      onWalkError?.(err);
+    } else {
+      fallbackReady = true;
+      line.textContent = t(isInit ? 'galleryNoCam' : 'galleryRetry');
+      note.textContent = t('galleryCam');
+    }
+  }
+
+  async function initCamera() {
+    const myGen = ++gen;
+    clearWait();
+    const prev = hands;
+    hands = null;
+    prev?.stop();
+    fallbackReady = false;
+    setStatus('requesting', t('galleryRequesting'));
+    note.textContent = t('galleryCam');
+
+    waitTimer = setTimeout(() => {
+      waitTimer = null;
+      if (myGen !== gen || entered || (state !== 'requesting' && state !== 'loading')) return;
+      fallbackReady = true;
+      line.textContent = t('galleryWaiting');
+    }, params.camWait * 1000);
+
+    let stream = null;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('camera api unavailable');
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' } });
+      if (myGen !== gen || entered) { stopStream(stream); return; }
+
+      setStatus('loading', t('galleryLoading'));
+      const h = new HandInput(
+        s => onWalkUpdate?.(s),
+        err => handleCameraError(myGen, err, false),
+        { faces: true },
+      );
+      hands = h;
+      await h.start(stream);
+      stream = null;
+      if (myGen !== gen || entered) { h.stop(); if (hands === h) hands = null; return; }
+
+      clearWait();
+      fallbackReady = false;
+      setStatus('ready', t('galleryCome'));
+    } catch (e) {
+      if (stream) stopStream(stream);
+      if (myGen !== gen) return;
+      console.warn('[gallery] camera unavailable:', e);
+      handleCameraError(myGen, e, true);
+    }
+  }
 
   // F for full screen, for setups without a kiosk flag, is in main.js (every mode)
 
   return {
     params,
     get hands() { return hands; },
+    get state() { return state; },
+
+    attachWalk({ onUpdate, onError }) {
+      onWalkUpdate = onUpdate;
+      onWalkError = onError;
+      if (state !== 'ready' || !hands) onWalkError?.(new Error('camera not ready'));
+    },
 
     // Start the camera and the detectors while the attract screen is up.
     async startCamera() {
       let on = false;
       try { on = sessionStorage.getItem('conspace-gallery-camera') === '1'; } catch (e) { /* storage blocked: ask each time */ }
       if (!on) {
-        line.textContent = t('galleryStart');
+        setStatus('off', t('galleryStart'));
         note.textContent = t('galleryCam');
         await new Promise(res => {
-          const key = e => { if (e.code === 'Space') { removeEventListener('keydown', key); res(); } };
+          const key = e => { if (e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); removeEventListener('keydown', key); res(); } };
           addEventListener('keydown', key);
         });
         try { sessionStorage.setItem('conspace-gallery-camera', '1'); } catch (e) {}
       }
-      line.textContent = t('galleryCome');
-      note.textContent = t('galleryCam');
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' } });
-        hands = new HandInput(() => {}, () => {}, { faces: true });
-        await hands.start(stream);
-        cameraOk = true;
-      } catch (e) {
-        console.warn('[gallery] no camera:', e);
-        noCamera = true;
-        line.textContent = t('galleryNoCam');
-      }
+      await initCamera();
     },
 
     // Resolves once someone has faced the screen for most of a second, or,
-    // without a camera, at the first key or click.
+    // when the camera is unavailable or timed out, on any key/click (Space retries).
     waitForVisitor() {
       return new Promise(res => {
-        const enter = mode => { clearInterval(timer); hide(); res({ mode, cameraStream: null }); };
+        const cleanup = () => {
+          clearInterval(timer);
+          removeEventListener('keydown', onKey);
+          removeEventListener('pointerdown', onPointer);
+        };
+        const enter = mode => {
+          if (entered) return;
+          entered = true;
+          clearWait();
+          cleanup();
+          if (mode === 'keys') {
+            gen++;
+            const prev = hands;
+            hands = null;
+            prev?.stop();
+            touchActivity();
+          }
+          hide();
+          res({ mode, cameraStream: null });
+        };
         let held = 0;
         const timer = setInterval(() => {
-          if (!cameraOk) return;
+          if (state !== 'ready' || !hands) { held = 0; return; }
           held = hands.faceWithin(400) ? held + 0.2 : 0;
           if (held >= 0.8) enter('hands');
         }, 200);
-        const any = () => { if (noCamera) { removeEventListener('keydown', any); removeEventListener('pointerdown', any); enter('keys'); } };
-        addEventListener('keydown', any);
-        addEventListener('pointerdown', any);
+        const onKey = e => {
+          if (!fallbackReady || e.repeat) return;
+          if (e.code === 'Space') { e.preventDefault(); initCamera(); return; }
+          if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key) || e.code === 'KeyF') return;
+          enter('keys');
+        };
+        const onPointer = () => { if (fallbackReady) enter('keys'); };
+        addEventListener('keydown', onKey);
+        addEventListener('pointerdown', onPointer);
       });
     },
 
-    // While walking: nobody in front for `idle` seconds, or the card has had
-    // its time, and the next labyrinth is prepared behind the attract screen.
+    // While walking: nobody in front (or no input in keyboard fallback) for
+    // `idle` seconds, or the closing card has had its time, reloads for the next visitor.
     watch() {
+      if (watchTimer) return;
+      touchActivity();
+      for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(ev, touchActivity, { passive: true });
       let cardSince = 0, leaving = false;
-      setInterval(() => {
+      watchTimer = setInterval(() => {
         if (leaving) return;
         const card = document.getElementById('final-card');
         cardSince = card ? cardSince + 1 : 0;
-        const empty = cameraOk && hands.idleMs() > params.idle * 1000;
+        const empty = (state === 'ready' && hands)
+          ? hands.idleMs() > params.idle * 1000
+          : (performance.now() - lastActivity > params.idle * 1000);
         if (empty || cardSince > params.card) {
           leaving = true;
+          clearInterval(watchTimer);
+          hands?.stop();
           show(t('galleryBye'));
           note.textContent = '';
           setTimeout(() => location.reload(), 1800);

@@ -78,6 +78,9 @@ export class HandInput {
     this._faceAt = 0;
     this.stopped = false;
     this._errored = false;
+    this._rafId = null;
+    this._trackEnded = null;
+    this._endedTrack = null;
     this.lastVideoTime = -1;
     this._prevHandDist = null;
     this._failCount = 0;
@@ -87,11 +90,46 @@ export class HandInput {
     this._loop = this._loop.bind(this);
   }
 
-  // Fire onError at most once, and never after stop().
+  // Release camera tracks, video element, detectors, timers and animation frame.
+  // Safe to call more than once.
+  _releaseResources() {
+    this._clearWatchdog();
+    if (this._rafId != null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+    if (this._endedTrack && this._trackEnded) {
+      try { this._endedTrack.removeEventListener('ended', this._trackEnded); } catch (e) {}
+    }
+    this._endedTrack = null;
+    this._trackEnded = null;
+    if (this.stream) {
+      try { this.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      this.stream = null;
+    }
+    if (this.lm) {
+      try { this.lm.close(); } catch (e) {}
+      this.lm = null;
+    }
+    if (this.fd) {
+      try { this.fd.close(); } catch (e) {}
+      this.fd = null;
+    }
+    if (this.video) {
+      try {
+        this.video.pause();
+        this.video.srcObject = null;
+        if (this.video.parentNode) this.video.parentNode.removeChild(this.video);
+      } catch (e) {}
+      this.video = null;
+    }
+  }
+
+  // Release resources and fire onError at most once, never after stop().
   _fail(err) {
     if (this._errored || this.stopped) return;
     this._errored = true;
-    this._clearWatchdog();
+    this._releaseResources();
     if (this.onError) this.onError(err);
   }
 
@@ -117,6 +155,12 @@ export class HandInput {
   faceWithin(ms) { return this._faceSeenAt !== undefined && performance.now() - this._faceSeenAt < ms; }
 
   async start(stream) {
+    if (this.stopped) {
+      try { stream?.getTracks().forEach(t => t.stop()); } catch (e) {}
+      return;
+    }
+    this.stream = stream || null;
+
     // Video element must be created and attached to the DOM before the
     // stream is wired up — iOS Safari won't decode a detached video.
     this.video = document.createElement('video');
@@ -133,22 +177,38 @@ export class HandInput {
     document.body.appendChild(this.video);
 
     try {
-      this.stream = stream || await navigator.mediaDevices.getUserMedia({
-        video: { width: 320, height: 240, facingMode: 'user' },
-      });
+      if (!this.stream) {
+        const s = await navigator.mediaDevices.getUserMedia({
+          video: { width: 320, height: 240, facingMode: 'user' },
+        });
+        if (this.stopped) {
+          try { s.getTracks().forEach(t => t.stop()); } catch (e) {}
+          return;
+        }
+        this.stream = s;
+      }
+      const videoTrack = this.stream.getVideoTracks?.()[0] || null;
+      if (videoTrack) {
+        if (videoTrack.readyState === 'ended') throw new Error('camera track already ended');
+        this._endedTrack = videoTrack;
+        this._trackEnded = () => this._fail(new Error('camera track ended'));
+        videoTrack.addEventListener('ended', this._trackEnded);
+      }
       this.video.srcObject = this.stream;
       try {
         await this.video.play();
       } catch (e) {
-        const err = new Error(`camera video failed to play: ${e.message || e}`);
-        this._fail(err);
-        throw err;
+        throw new Error(`camera video failed to play: ${e.message || e}`);
       }
+      if (this.stopped) { this._releaseResources(); return; }
 
       await this._waitForFrames();
+      if (this.stopped) { this._releaseResources(); return; }
 
       const vision = await import(`${MEDIAPIPE}vision_bundle.mjs`);
+      if (this.stopped) { this._releaseResources(); return; }
       const files = await vision.FilesetResolver.forVisionTasks(`${MEDIAPIPE}wasm`);
+      if (this.stopped) { this._releaseResources(); return; }
       const opts = d => ({ baseOptions: { modelAssetPath: MODEL_URL, delegate: d }, numHands: 2, runningMode: 'VIDEO' });
       try {
         this.lm = await vision.HandLandmarker.createFromOptions(files, opts('GPU'));
@@ -156,17 +216,20 @@ export class HandInput {
         console.warn('[hands] GPU delegate failed, retrying on CPU', e);
         this.lm = await vision.HandLandmarker.createFromOptions(files, opts('CPU'));
       }
+      if (this.stopped) { this._releaseResources(); return; }
       if (this.faces) {
         const fopts = d => ({ baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: d }, runningMode: 'VIDEO', minDetectionConfidence: 0.5 });
         try { this.fd = await vision.FaceDetector.createFromOptions(files, fopts('GPU')); }
         catch (e) { this.fd = await vision.FaceDetector.createFromOptions(files, fopts('CPU')); }
       }
+      if (this.stopped) { this._releaseResources(); return; }
 
       this._armWatchdog();
-      requestAnimationFrame(this._loop);
+      this._rafId = requestAnimationFrame(this._loop);
     } catch (e) {
-      this._fail(e instanceof Error ? e : new Error(String(e)));
-      throw e;
+      const err = e instanceof Error ? e : new Error(String(e));
+      this._fail(err);
+      throw err;
     }
   }
 
@@ -175,33 +238,37 @@ export class HandInput {
   // times out rather than hanging forever.
   _waitForFrames() {
     return new Promise((resolve, reject) => {
-      let settled = false;
+      let settled = false, raf = null;
+      const cleanup = () => {
+        if (raf != null) cancelAnimationFrame(raf);
+        this.video?.removeEventListener('loadedmetadata', check);
+        this.video?.removeEventListener('loadeddata', check);
+        clearTimeout(timer);
+      };
       const finish = () => {
         if (settled) return;
         settled = true;
-        this.video.removeEventListener('loadedmetadata', check);
-        this.video.removeEventListener('loadeddata', check);
-        clearTimeout(timer);
+        cleanup();
         resolve();
       };
       const check = () => {
         if (settled) return;
+        if (this.stopped || !this.video) { settled = true; cleanup(); resolve(); return; }
         if (this.video.readyState >= 2 && this.video.videoWidth > 0) {
           finish();
         } else {
-          requestAnimationFrame(check);
+          raf = requestAnimationFrame(check);
         }
       };
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
-        this.video.removeEventListener('loadedmetadata', check);
-        this.video.removeEventListener('loadeddata', check);
+        cleanup();
         reject(new Error('camera stream produced no frames'));
       }, NO_FRAMES_TIMEOUT_MS);
       this.video.addEventListener('loadedmetadata', check);
       this.video.addEventListener('loadeddata', check);
-      requestAnimationFrame(check);
+      raf = requestAnimationFrame(check);
     });
   }
 
@@ -214,9 +281,10 @@ export class HandInput {
   }
 
   _loop(now) {
-    if (this.stopped) return;
+    this._rafId = null;
+    if (this.stopped || this._errored || !this.video || !this.lm) return;
     if (this.video.videoWidth === 0) {
-      requestAnimationFrame(this._loop);
+      this._rafId = requestAnimationFrame(this._loop);
       return;
     }
     if (this.video.currentTime !== this.lastVideoTime) {
@@ -233,7 +301,7 @@ export class HandInput {
           this._fail(e instanceof Error ? e : new Error(String(e)));
           return;
         }
-        requestAnimationFrame(this._loop);
+        this._rafId = requestAnimationFrame(this._loop);
         return;
       }
 
@@ -255,7 +323,7 @@ export class HandInput {
         for (const k of ['anyFist', 'bothFists', 'bothOpen', 'pointLeft', 'pointRight', 'pinch', 'turnLeft', 'turnRight', 'runTurn']) this._stable(k, false, now);
         this._anchor.left = this._anchor.right = null;
         // a hand lost for a frame or two is not a hand taken away
-        if (now - (this._handAt || 0) < OFF_MS && this._last) { this.onUpdate({ ...this._last, zoomDelta: 0 }); requestAnimationFrame(this._loop); return; }
+        if (now - (this._handAt || 0) < OFF_MS && this._last) { this.onUpdate({ ...this._last, zoomDelta: 0 }); this._rafId = requestAnimationFrame(this._loop); return; }
         this._last = null;
         this.onUpdate({
           present: false, anyFist: false, bothFists: false, pointLeft: false, pointRight: false,
@@ -316,21 +384,13 @@ export class HandInput {
         this.onUpdate(this._last);
       }
     }
-    requestAnimationFrame(this._loop);
+    this._rafId = requestAnimationFrame(this._loop);
   }
 
   stop() {
     if (this.stopped) return;
     this.stopped = true;
-    this._clearWatchdog();
-    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
-    if (this.lm) this.lm.close();
-    if (this.fd) this.fd.close();
-    if (this.video) {
-      this.video.pause();
-      this.video.srcObject = null;
-      if (this.video.parentNode) this.video.parentNode.removeChild(this.video);
-    }
+    this._releaseResources();
   }
 }
 

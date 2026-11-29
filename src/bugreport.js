@@ -27,13 +27,17 @@ function keepError(msg) {
 export function installBugReport() {
   addEventListener('error', e => keepError(e.message || e.error));
   addEventListener('unhandledrejection', e => keepError('promise: ' + (e.reason?.message || e.reason)));
+  const fmt = a => a.map(x => x instanceof Error ? x.message : String(x)).join(' ');
   const origErr = console.error.bind(console), origWarn = console.warn.bind(console);
-  console.error = (...a) => { keepError(a.map(String).join(' ')); origErr(...a); };
-  console.warn = (...a) => { keepError('warn: ' + a.map(String).join(' ')); origWarn(...a); };
+  console.error = (...a) => { keepError(fmt(a)); origErr(...a); };
+  console.warn = (...a) => { keepError('warn: ' + fmt(a)); origWarn(...a); };
 
   let taps = [];
   addEventListener('keydown', e => {
-    if (overlay) { if (keyCode(e) !== 'KeyR') close(); return; }
+    if (overlay) {
+      if (keyCode(e) !== 'KeyR') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      return;
+    }
     if (keyCode(e) !== 'KeyR' || e.repeat) return;
     const now = performance.now();
     taps = taps.filter(tm => now - tm < TAP_WINDOW).concat(now);
@@ -44,10 +48,12 @@ export function installBugReport() {
 // the WebGL canvas to copy the frame from
 export function setBugSource(canvas) { source = canvas; }
 
-// called once per frame from the render loop
+// called once per frame from the render loop with raw frame time
 export function bugTick(dt) {
-  dts.push(dt);
-  if (dts.length > 300) dts.shift();
+  if (dt > 0 && dt <= 5) {
+    dts.push(dt);
+    if (dts.length > 300) dts.shift();
+  }
   const h = window.__app?.player?.hand;
   if (h?.present) {
     const k = [h.left || '', h.right || '', h.bothFists && 'fists2', h.anyFist && 'fist', h.pointLeft && 'ptL', h.pointRight && 'ptR', h.stopped && 'palms'].filter(Boolean).join(' ') || 'hands';

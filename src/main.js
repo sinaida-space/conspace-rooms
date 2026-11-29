@@ -41,6 +41,7 @@ const dropParams = (...keys) => { const u = new URL(location.href); keys.forEach
 if (DIRECT) dropParams('enter');
 
 if (!caps.webgl2) {
+  setLang(langFromUrl() || (GALLERY ? 'ru' : 'en'));
   applyStatic();
   ui.showWebglError();
 } else if (GALLERY && !galleryLocal()) {
@@ -130,15 +131,32 @@ async function boot() {
 
   const timer = new THREE.Timer();
   let elapsed = 0, atmo = null, post = null, audio = null; // not `t`: that name is the translator
-  let prevBobSin = 0, prevYaw = 0;
+  let prevBobSin = 0, prevYaw = 0, skipFrame = false;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) skipFrame = true; });
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    renderer.setAnimationLoop(null);
+    if (GALLERY) setTimeout(() => location.reload(), 1500);
+    else ui.showToast(t('contextLost'));
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    post?.resize();
+    if (document.body.classList.contains('walking')) renderer.setAnimationLoop(frame);
+  });
   const dustLight = new THREE.Color();
   const ACC_FOG_0 = new THREE.Color(0xbcafb9), ACC_FOG_1 = new THREE.Color(0xd9d1cd), accFogA = new THREE.Color();
   const frame = () => {
     timer.update();
-    const dt = Math.min(timer.getDelta(), 0.05);
+    const rawDt = timer.getDelta();
+    const dt = Math.min(rawDt, 0.05);
     elapsed += dt;
-    quality.govern(dt);
-    bugTick(dt);
+    if (skipFrame) {
+      skipFrame = false;
+      quality.resetSamples();
+    } else {
+      quality.govern(rawDt);
+      bugTick(rawDt);
+    }
     audio = audio ?? window.__app.audio;
     let speed = 0;
     if (player) {
@@ -204,7 +222,6 @@ async function boot() {
     window.__app.clip?.frame();   // copy the frame while the drawing buffer still holds it
     bugFrame();
   };
-  renderer.setAnimationLoop(frame);
   window.__app.frame = frame;   // dev hook: step the world by hand (headless checks, hidden tabs)
 
   const { mode, cameraStream, training } = GALLERY ? await gallery.waitForVisitor()
@@ -215,7 +232,14 @@ async function boot() {
 
   if (mode === 'keys' && caps.device.isPhone) {
     quality.tier = 0; // buttons on a phone: tier 0, radius 1, no post, half-res, no webcam
+    renderer.setPixelRatio(quality.pixelRatio);
+    renderer.setSize(innerWidth, innerHeight);
+    camera.far = 60;
+    camera.updateProjectionMatrix();
   } // tablets keep their detected tier; the FPS governor steps it down if needed
+
+  timer.update();
+  renderer.setAnimationLoop(frame);
 
   const { createPost } = await import('./post.js');
   post = createPost(renderer, quality);
@@ -248,19 +272,24 @@ async function boot() {
     muteBtn.classList.toggle('muted', muted);
     muteBtn.querySelector('span').textContent = t(muted ? 'soundOff' : 'soundOn');
   });
-  // one volume for everything, remembered on this device
-  const volBox = document.getElementById('vol'), volRange = document.getElementById('vol-range');
-  let vol = 1;
-  try { const v = parseFloat(localStorage.getItem('conspace-volume')); if (v >= 0 && v <= 1) vol = v; } catch (e) { /* storage blocked */ }
-  volRange.value = String(Math.round(vol * 100));
-  volRange.setAttribute('aria-label', t('volume'));
-  audio.setVolume(vol);
-  if (!GALLERY) volBox.classList.remove('hidden');
-  volRange.addEventListener('input', () => {
-    vol = volRange.value / 100;
-    audio.setVolume(vol);
-    try { localStorage.setItem('conspace-volume', String(vol)); } catch (e) {}
-  });
+  // one volume for everything in browser mode, remembered on this device;
+  // gallery mode keeps gallery.params.volume set above
+  if (!GALLERY) {
+    const volBox = document.getElementById('vol'), volRange = document.getElementById('vol-range');
+    if (volBox && volRange) {
+      let vol = 1;
+      try { const v = parseFloat(localStorage.getItem('conspace-volume')); if (v >= 0 && v <= 1) vol = v; } catch (e) { /* storage blocked */ }
+      volRange.value = String(Math.round(vol * 100));
+      volRange.setAttribute('aria-label', t('volume'));
+      audio.setVolume(vol);
+      volBox.classList.remove('hidden');
+      volRange.addEventListener('input', () => {
+        vol = volRange.value / 100;
+        audio.setVolume(vol);
+        try { localStorage.setItem('conspace-volume', String(vol)); } catch (e) {}
+      });
+    }
+  }
 
   router.on('dive', delta => { if (player) player.zoom(delta); });
   router.on('drive', v => { if (player) player.setDrive(v); });
@@ -280,13 +309,17 @@ async function boot() {
   // Player exists. activeMode is the single source of truth for the mode the
   // Player is eventually constructed with; writing only player.mode would be
   // a no-op in that race and would leave a touch user unable to move.
+  const EMPTY_HAND = {
+    present: false, anyFist: false, bothFists: false, pointLeft: false, pointRight: false,
+    turnLeft: false, turnRight: false, runTurn: false, stopped: false, pinch: false, zoomDelta: 0,
+  };
   let activeMode = mode;
   let cameraFallbackDone = false;
   function handleCameraFailure() {
     if (cameraFallbackDone) return;
     cameraFallbackDone = true;
     activeMode = 'keys';
-    if (player) player.mode = 'keys';
+    if (player) { player.mode = 'keys'; player.setHand(EMPTY_HAND); }
     document.getElementById('hand-legend')?.remove(); // one legend at a time, never stacked
     showButtons();
     ui.showToast(t('camKeys'));
@@ -315,6 +348,7 @@ async function boot() {
   // if the labyrinth cannot be built, say so gently and offer to try again,
   // instead of leaving the visitor in the dark
   const worldReady = startWorld().catch(e => {
+    hands?.stop();
     ui.hideLoading();
     console.error('[world] could not be built', e);
     const el = document.createElement('div');
@@ -335,8 +369,7 @@ async function boot() {
     try {
       if (GALLERY) {                                  // already watching since the attract screen
         hands = gallery.hands;
-        hands.onUpdate = onHand;
-        hands.onError = handleCameraFailure;
+        gallery.attachWalk({ onUpdate: onHand, onError: handleCameraFailure });
       } else {
         const { HandInput } = await import('./hands.js');
         hands = new HandInput(onHand, handleCameraFailure);

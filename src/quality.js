@@ -53,9 +53,14 @@ export class Quality {
     return !this.device.isPhone && this.tier >= 1 && this.device.hasCamera;
   }
 
-  // called each frame with delta time; steps tier down under sustained low FPS
+  resetSamples() {
+    this._samples.length = 0;
+  }
+
+  // called each frame with raw delta time; steps tier down under sustained low FPS
   govern(dt) {
-    this._cooldown -= dt;
+    if (dt <= 0 || dt > 2) return; // ignore zero-delta frames and background-tab wakeups
+    this._cooldown -= Math.min(dt, 0.1);
     this._samples.push(dt);
     if (this._samples.length < 120) return;
     // the median frame, so one hitch (a chunk built, a stage changed) is not read as a slow machine
