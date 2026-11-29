@@ -296,11 +296,72 @@ try {
     assert.ok(page.url().includes('seed=1224'), 'Enter on No navigated away from walk');
   });
 
+  // 7. Unattended reload auto-retries transient camera failure without Space.
+  await runCase('gallery: reloaded session auto-retries transient camera error', async (page, context) => {
+    await context.addInitScript(FAKE_STREAM_HELPER);
+    await context.addInitScript(() => {
+      sessionStorage.setItem('conspace-gallery-camera', '1');
+      window.__mockFace = false;
+      window.__gumAttempt = 0;
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: {
+          async getUserMedia() {
+            window.__gumAttempt++;
+            if (window.__gumAttempt === 1) throw new DOMException('Camera busy', 'AbortError');
+            return window.__makeStream();
+          },
+        },
+      });
+    });
+    await page.route('**/vendor/mediapipe/**/vision_bundle.mjs', route =>
+      route.fulfill({ status: 200, contentType: 'text/javascript', body: MOCK_VISION }));
+
+    await page.goto(`${base}/gallery.html?lang=en&seed=1224&tier=0&camretry=1`);
+    await page.waitForSelector('#attract[data-camera-state="ready"]', { timeout: 10_000 });
+    assert.equal(await page.evaluate(() => window.__gumAttempt), 2);
+  });
+
+  // 8. Mid-walk camera drop in gallery clears hand state, keeps screen free of #pad, and resets on idle.
+  await runCase('gallery: mid-walk track stop clears hands, skips #pad, resets on idle', async (page, context) => {
+    await context.addInitScript(FAKE_STREAM_HELPER);
+    await context.addInitScript(() => {
+      window.__mockFace = true;
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: { async getUserMedia() { return window.__makeStream(); } },
+      });
+    });
+    await page.route('**/vendor/mediapipe/**/vision_bundle.mjs', route =>
+      route.fulfill({ status: 200, contentType: 'text/javascript', body: MOCK_VISION }));
+
+    await page.goto(`${base}/gallery.html?lang=en&seed=1224&tier=0&idle=5`);
+    await page.waitForSelector('#attract[data-camera-state="off"]');
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => window.__app?.player?.mode === 'hands', null, { timeout: 60_000 });
+    await page.waitForFunction(() => { const el = document.getElementById('loading'); return !el || el.classList.contains('gone'); }, null, { timeout: 60_000 });
+
+    await page.evaluate(() => {
+      const tr = window.__tracks[0];
+      tr.stop();
+      tr.dispatchEvent(new Event('ended'));
+    });
+    await page.waitForFunction(() => window.__app?.player?.mode === 'keys', null, { timeout: 5_000 });
+    const mid = await page.evaluate(() => ({
+      present: window.__app.player.hand.present,
+      hasPad: !!document.getElementById('pad'),
+    }));
+    assert.equal(mid.present, false, 'hand state remained active after camera drop');
+    assert.equal(mid.hasPad, false, 'clickable #pad mounted on cursor-less gallery screen');
+
+    await page.waitForFunction(() => !document.getElementById('attract')?.classList.contains('gone'), null, { timeout: 15_000 });
+  });
+
   if (failures.length) {
     console.error(`\n${failures.length} gallery/UX test(s) failed`);
     process.exitCode = 1;
   } else {
-    console.log('\nAll 6 gallery/UX regression scenarios passed.');
+    console.log('\nAll 8 gallery/UX regression scenarios passed.');
   }
 } finally {
   await browser.close();

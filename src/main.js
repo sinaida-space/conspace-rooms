@@ -257,21 +257,23 @@ async function boot() {
     audio.setVolume?.(gallery.params.volume);
     const wake = () => audio.ctx?.resume();
     addEventListener('pointerdown', wake); addEventListener('keydown', wake);
-    gallery.watch();
   }
   if (DIRECT) {                                      // no click on this page yet: the first touch or key wakes the sound
     const wake = () => audio.ctx?.resume();
     addEventListener('pointerdown', wake); addEventListener('keydown', wake);
   }
   const muteBtn = document.getElementById('btn-mute');
-  if (!GALLERY) muteBtn.classList.remove('hidden');
   let muted = false;
-  muteBtn.addEventListener('click', () => {
-    muted = !muted;
-    audio.setMuted(muted);
-    muteBtn.classList.toggle('muted', muted);
-    muteBtn.querySelector('span').textContent = t(muted ? 'soundOff' : 'soundOn');
-  });
+  if (!GALLERY && muteBtn) {
+    muteBtn.classList.remove('hidden');
+    muteBtn.addEventListener('click', () => {
+      muted = !muted;
+      audio.setMuted(muted);
+      muteBtn.classList.toggle('muted', muted);
+      const label = muteBtn.querySelector('span');
+      if (label) label.textContent = t(muted ? 'soundOff' : 'soundOn');
+    });
+  }
   // one volume for everything in browser mode, remembered on this device;
   // gallery mode keeps gallery.params.volume set above
   if (!GALLERY) {
@@ -299,7 +301,7 @@ async function boot() {
     ui.showPad({ keys: () => player ? player.keys : {}, pick: () => router.emit('pick') });
     if (!caps.device.isTouch) ui.showControlHud();
   };
-  if (mode === 'keys') showButtons();
+  if (mode === 'keys' && !GALLERY) showButtons();
   if (mode === 'hands') ui.showHandLegend();
 
   // Camera failure fallback, shared between the initial start() rejection and
@@ -321,8 +323,10 @@ async function boot() {
     activeMode = 'keys';
     if (player) { player.mode = 'keys'; player.setHand(EMPTY_HAND); }
     document.getElementById('hand-legend')?.remove(); // one legend at a time, never stacked
-    showButtons();
-    ui.showToast(t('camKeys'));
+    if (!GALLERY) {
+      showButtons();
+      ui.showToast(t('camKeys'));
+    }
   }
 
   if (!GALLERY && clipSupported()) {
@@ -383,6 +387,7 @@ async function boot() {
   })();
   Promise.all([worldReady, handsReady]).then(() => {
     ui.hideLoading();
+    if (GALLERY) gallery.watch();
     if (DIRECT) dropParams('seed');
     // Тренировка: the six gestures one at a time, while the walk begins (training.js)
     // and then a new labyrinth with a new seed, straight on gestures

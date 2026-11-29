@@ -123,6 +123,7 @@ function show() {
   const url = c.toDataURL('image/png');
 
   const ru = getLang() === 'ru';
+  const inGallery = document.body.classList.contains('gallery');
   overlay = document.createElement('div');
   overlay.id = 'bug-report';
   overlay.setAttribute('role', 'dialog');
@@ -134,8 +135,8 @@ function show() {
   const say = document.createElement('p');
   say.style.margin = '0';
   say.textContent = ru
-    ? 'Сделайте скриншот этого экрана и пришлите Зинаиде или Алисе. Картинка также сохранена в Загрузки.'
-    : 'Take a screenshot of this screen and send it to Sinaida or Alisa. The picture is also saved to Downloads.';
+    ? (inGallery ? 'Сделайте скриншот этого экрана и пришлите Зинаиде или Алисе.' : 'Сделайте скриншот этого экрана и пришлите Зинаиде или Алисе. Картинка также сохранена в Загрузки.')
+    : (inGallery ? 'Take a screenshot of this screen and send it to Sinaida or Alisa.' : 'Take a screenshot of this screen and send it to Sinaida or Alisa. The picture is also saved to Downloads.');
   const img = new Image();
   img.src = url; img.alt = 'bug report';
   Object.assign(img.style, { maxWidth: '100%', maxHeight: 'calc(100% - 90px)', objectFit: 'contain' });
@@ -148,11 +149,13 @@ function show() {
   clearTimeout(closeTimer);
   closeTimer = setTimeout(close, CLOSE_AFTER);
 
-  try {
-    const aEl = document.createElement('a');
-    aEl.href = url; aEl.download = `conspace-bug-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-    document.body.appendChild(aEl); aEl.click(); aEl.remove();
-  } catch (e) { /* the screenshot on screen is enough */ }
+  if (!inGallery) {
+    try {
+      const aEl = document.createElement('a');
+      aEl.href = url; aEl.download = `conspace-bug-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+      document.body.appendChild(aEl); aEl.click(); aEl.remove();
+    } catch (e) { /* the screenshot on screen is enough */ }
+  }
 }
 
 function close() {

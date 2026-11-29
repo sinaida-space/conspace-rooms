@@ -33,7 +33,9 @@ export function createGallery() {
     card: num('card', 25, 5, 300),
     volume: num('volume', 0.9, 0, 1),
     camWait: num('camwait', 8, 1, 60),
+    camRetry: num('camretry', 0, 0, 60),
   };
+  const RETRY_DELAYS = [6, 15, 30];
   const attract = document.getElementById('attract');
   const line = document.getElementById('attract-line');
   const note = document.getElementById('attract-note');
@@ -43,6 +45,9 @@ export function createGallery() {
   let gen = 0;
   let hands = null;
   let waitTimer = null;
+  let retryTimer = null;
+  let autoRetries = 0;
+  let sessionOpened = false;
   let entered = false;
   let fallbackReady = false;
   let onWalkUpdate = null;
@@ -53,6 +58,7 @@ export function createGallery() {
   const show = (text) => { if (text) line.textContent = text; attract.classList.remove('gone'); };
   const hide = () => attract.classList.add('gone');
   const clearWait = () => { if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; } };
+  const clearRetry = () => { if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } };
   const stopStream = s => { try { s?.getTracks().forEach(tr => tr.stop()); } catch (e) {} };
   const setStatus = (next, text) => {
     state = next;
@@ -64,6 +70,7 @@ export function createGallery() {
   function handleCameraError(myGen, err, isInit) {
     if (myGen !== gen) return;
     clearWait();
+    clearRetry();
     const prev = hands;
     hands = null;
     prev?.stop();
@@ -75,12 +82,23 @@ export function createGallery() {
       fallbackReady = true;
       line.textContent = t(isInit ? 'galleryNoCam' : 'galleryRetry');
       note.textContent = t('galleryCam');
+      const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+      if (!denied && sessionOpened && autoRetries < RETRY_DELAYS.length) {
+        const delay = params.camRetry > 0 ? params.camRetry : RETRY_DELAYS[autoRetries];
+        autoRetries++;
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (myGen !== gen || entered || state !== 'error') return;
+          initCamera();
+        }, delay * 1000);
+      }
     }
   }
 
   async function initCamera() {
     const myGen = ++gen;
     clearWait();
+    clearRetry();
     const prev = hands;
     hands = null;
     prev?.stop();
@@ -113,6 +131,8 @@ export function createGallery() {
       if (myGen !== gen || entered) { h.stop(); if (hands === h) hands = null; return; }
 
       clearWait();
+      clearRetry();
+      autoRetries = 0;
       fallbackReady = false;
       setStatus('ready', t('galleryCome'));
     } catch (e) {
@@ -149,6 +169,7 @@ export function createGallery() {
         });
         try { sessionStorage.setItem('conspace-gallery-camera', '1'); } catch (e) {}
       }
+      sessionOpened = true;
       await initCamera();
     },
 
@@ -165,6 +186,7 @@ export function createGallery() {
           if (entered) return;
           entered = true;
           clearWait();
+          clearRetry();
           cleanup();
           if (mode === 'keys') {
             gen++;
@@ -184,7 +206,7 @@ export function createGallery() {
         }, 200);
         const onKey = e => {
           if (!fallbackReady || e.repeat) return;
-          if (e.code === 'Space') { e.preventDefault(); initCamera(); return; }
+          if (e.code === 'Space') { e.preventDefault(); autoRetries = 0; initCamera(); return; }
           if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key) || e.code === 'KeyF') return;
           enter('keys');
         };
@@ -199,6 +221,7 @@ export function createGallery() {
     watch() {
       if (watchTimer) return;
       touchActivity();
+      if (hands) hands.lastPresence = performance.now();
       for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(ev, touchActivity, { passive: true });
       let cardSince = 0, leaving = false;
       watchTimer = setInterval(() => {
