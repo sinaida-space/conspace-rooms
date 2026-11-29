@@ -59,6 +59,7 @@ body::after {
   font-size: 0.85em; color: var(--dim); margin-bottom: 1em;
   min-height: 5.5em; white-space: pre-wrap;
 }
+#cookie-boot:empty { display: none; }
 /* the first screen says what this is, for people and for machines */
 .gate-intro { margin-bottom: 1.6em; }
 .gate-title {
