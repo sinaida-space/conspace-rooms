@@ -104,7 +104,7 @@ const MEMORY_MAX = 240;         // seconds in grandmother's zone: the room count
 const LIGHT_MAX = 360;          // seconds in the light: the ending plays; works not found stay unseen
 const WALK_MAX = 810;           // seconds from the first step: the ending plays wherever the walk is, so a visit stays under 15 minutes
 const FIND_NEAR = 3.0;           // metres: passing this close, looking its way, a thing counts as found
-const KEEP_STILL = 3, KEEP_LINGER = 9, KEEP_FALLBACK = 3;   // a question kept: seconds still, seconds it stays after; none kept: the last three asked
+const KEEP_STILL = 2, KEEP_LINGER = 9, KEEP_FALLBACK = 3;   // a question kept: seconds still, seconds it stays after; none kept: the last three asked
 const ROOM_STILL = 6;            // seconds standing still in grandmother's room before the clock strikes for you
 const TOUR_SPEED = 4.5;          // m/s: the testers' tour (PPPPP), a brisk run
 const WAY_COL = [null, new THREE.Color(1, 0.16, 0.10), new THREE.Color(1, 0.9, 0.8)];   // the light a portal opens onto: the red rooms, the light
@@ -1064,7 +1064,7 @@ export class SoulPath {
   // just dressed a chunk; the chunk is still far off in the fog by then.
   _stepPaint() {
     if (this._dressed) { this._dressed = false; return; }
-    const until = performance.now() + (window.__app?.tunnel?.thick ? 12 : 4);   // the crossing's fog stands thickest: paint more
+    const tn = window.__app?.tunnel, until = performance.now() + (tn?.covering ? 40 : tn?.thick ? 12 : 4);   // under the crossing's black: paint most of the frame
     while (this._paint.length && performance.now() < until) this._paint.shift()();
   }
 
@@ -1565,11 +1565,19 @@ export class SoulPath {
     this._crossing = true;
     if (this.artworks.inspecting) this.artworks._closeInspect();
     this.post?.burst(0.5);
+    const wasLocked = P.locked;
+    P.locked = true;                                      // the screen is black: nobody walks blind
     tunnel.start(this.stage.stage, target, () => {
-      this.stage.go(target);                              // the colours blend over 2.5 s while the fog thins: the new place shows through
+      this.stage.go(target);
+      this.stage.t = 1;                                   // no blend to watch: the new stage stands whole when the black lifts
     }, () => {
       this._crossing = false;
+      if (!wasLocked && !this._carded) P.locked = false;
       this._prevPos = { x: P.pos.x, z: P.pos.y };
+    }, {
+      // the black lifts once the new stage is built: canvases painted, chunks redressed
+      ready: () => this.stage.stage === target && !this._paint.length && !this._rebuildQueue?.length,
+      onOpen: () => this.audio?.crossingOpen?.(),
     });
   }
 
@@ -2591,6 +2599,14 @@ export class SoulPath {
     this._stepRebuild();
   }
   _stepRebuild() {
+    // under the crossing's black nothing is drawn: as many chunks as fit in 30 ms
+    if (window.__app?.tunnel?.covering && !this._rebuildBurst) {
+      this._rebuildBurst = true;
+      const until = performance.now() + 30;
+      while (this._rebuildQueue?.length && performance.now() < until) this._stepRebuild();
+      this._rebuildBurst = false;
+      return;
+    }
     const key = this._rebuildQueue?.shift();
     if (key === undefined) return;
     const st = this.chunkStuff.get(key);

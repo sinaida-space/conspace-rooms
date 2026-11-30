@@ -374,8 +374,9 @@ export class AudioEngine {
   // tunnel's own (seconds).
   crossing(to, { inT = 0.75, hold = 1.6, out = 0.9 } = {}) {
     captions.say('crossing');
+    this._crossOpen = null;
     if (!this.ctx || this.muted) return;
-    const ctx = this.ctx, t = ctx.currentTime + 0.02, open = t + inT + hold;
+    const ctx = this.ctx, t = ctx.currentTime + 0.02;
     if (!this._room) {                                   // a stereo tail of darkening, decaying noise, built once
       const n = Math.ceil(ctx.sampleRate * 3.2), ir = ctx.createBuffer(2, n, ctx.sampleRate);
       for (let ch = 0; ch < 2; ch++) {
@@ -405,26 +406,37 @@ export class AudioEngine {
     };
     breath(t, inT + 0.3, 700, 1700, 0.35);                                   // the inhale
     for (const b0 of [t + inT + 0.25, t + inT + 1.05]) { tone(b0, 90, 0.7, 0.25, 'sine', 40, 0.015); tone(b0 + 0.22, 90, 0.45, 0.25, 'sine', 40, 0.015); }   // lub-dub, twice
-    breath(open, out + 0.6, 1400, 350, 0.3);                                 // the exhale
-    if (to === 2) {
-      // a drop into still water: the bubble's chirp upward and a tick of splash, two smaller ones after
-      const drop = (t0, f, v) => {
-        tone(t0, f, v, 0.09, 'sine', f * 2.6);
-        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
-        const g = ctx.createGain(); env(g, [[t0, 0], [t0 + 0.002, v * 0.25], [t0 + 0.03, 0]]);
-        noise(t0, 0.03).connect(hp); hp.connect(g); g.connect(bus);
-      };
-      drop(open, 980, 0.5); drop(open + 0.42, 980 * 1.35, 0.14); drop(open + 0.71, 980 * 1.1, 0.06);
-    } else {
-      // a singing bowl struck softly: a felt knock, then paired inharmonic partials that beat and fade
-      const f = (to === 1 ? 87.31 : 73.42) * 4;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
-      const kg = ctx.createGain(); env(kg, [[open, 0], [open + 0.004, 0.25], [open + 0.05, 0]]);
-      noise(open, 0.05).connect(lp); lp.connect(kg); kg.connect(bus);
-      for (const [r, v, dec] of [[1, 0.16, 7], [2.76, 0.07, 5], [5.4, 0.035, 3.2], [8.9, 0.015, 2]])
-        for (const det of [-0.6, 0.6]) tone(open, f * r + det * r, v / 2, dec, 'sine', null, 0.02);
-    }
-    setTimeout(() => bus.disconnect(), (inT + hold + out + 8) * 1000);
+    // the exhale and the new place's answer wait for the black to lift
+    // (crossingOpen), however long a slow computer keeps it
+    const opening = open => {
+      breath(open, out + 0.6, 1400, 350, 0.3);                                 // the exhale
+      if (to === 2) {
+        // a drop into still water: the bubble's chirp upward and a tick of splash, two smaller ones after
+        const drop = (t0, f, v) => {
+          tone(t0, f, v, 0.09, 'sine', f * 2.6);
+          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+          const g = ctx.createGain(); env(g, [[t0, 0], [t0 + 0.002, v * 0.25], [t0 + 0.03, 0]]);
+          noise(t0, 0.03).connect(hp); hp.connect(g); g.connect(bus);
+        };
+        drop(open, 980, 0.5); drop(open + 0.42, 980 * 1.35, 0.14); drop(open + 0.71, 980 * 1.1, 0.06);
+      } else {
+        // a singing bowl struck softly: a felt knock, then paired inharmonic partials that beat and fade
+        const f = (to === 1 ? 87.31 : 73.42) * 4;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
+        const kg = ctx.createGain(); env(kg, [[open, 0], [open + 0.004, 0.25], [open + 0.05, 0]]);
+        noise(open, 0.05).connect(lp); lp.connect(kg); kg.connect(bus);
+        for (const [r, v, dec] of [[1, 0.16, 7], [2.76, 0.07, 5], [5.4, 0.035, 3.2], [8.9, 0.015, 2]])
+          for (const det of [-0.6, 0.6]) tone(open, f * r + det * r, v / 2, dec, 'sine', null, 0.02);
+      }
+      setTimeout(() => bus.disconnect(), (out + 8) * 1000);
+    };
+    this._crossOpen = () => opening(ctx.currentTime + 0.02);
+    setTimeout(() => bus.disconnect(), 40000);             // the longest black and the answer's ring, whatever happens
+  }
+  // the black of a crossing lifts: the exhale, and the new place answers
+  crossingOpen() {
+    const f = this._crossOpen; this._crossOpen = null;
+    f?.();
   }
 
   // ── voices of the works ──────────────────────────────────────────────────

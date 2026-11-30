@@ -245,7 +245,7 @@ async function boot() {
   post = createPost(renderer, quality);
   addEventListener('resize', () => post.resize());
   window.__app.post = post;
-  window.__app.tunnel = (await import('./tunnel.js')).createTunnel(renderer);   // the crossing between stages: a veil of fog
+  window.__app.tunnel = (await import('./tunnel.js')).createTunnel();   // the crossing between stages: a black screen loading the next room
 
   const { AudioEngine } = await import('./audio.js');
   audio = new AudioEngine();
