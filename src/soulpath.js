@@ -1369,8 +1369,13 @@ export class SoulPath {
     if (label) el.querySelector('.sq-label').textContent = label; else el.querySelector('.sq-label').remove();
     document.body.appendChild(el);
     const tEl = el.querySelector('.sq-text');
-    let i = 0;
-    const type = setInterval(() => { tEl.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(type); }, 45);
+    // letters by the clock, not by ticks: a busy computer skips ahead instead of crawling
+    const t0 = performance.now();
+    const type = setInterval(() => {
+      const i = Math.min(text.length, Math.floor((performance.now() - t0) / 45) + 1);
+      tEl.textContent = text.slice(0, i);
+      if (i >= text.length) clearInterval(type);
+    }, 45);
     requestAnimationFrame(() => el.classList.add('visible'));
     // a tap anywhere but the controls puts it away; otherwise it fades on its own
     const close = () => {

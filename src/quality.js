@@ -64,12 +64,14 @@ export class Quality {
   // called each frame with raw delta time; steps tier down under sustained low FPS
   govern(dt) {
     if (dt <= 0 || dt > 2) return; // ignore zero-delta frames and background-tab wakeups
-    this._cooldown -= Math.min(dt, 0.1);
+    // seconds, not frames: at three frames a second a wait counted in frames lasts a minute
+    this._cooldown -= Math.min(dt, 0.5);
     this._samples.push(dt);
-    if (this._samples.length < 120) return;
+    this._sampled = (this._sampled || 0) + dt;
+    if (this._samples.length < 120 && !(this._sampled >= 2 && this._samples.length >= 12)) return;
     // the median frame, so one hitch (a chunk built, a stage changed) is not read as a slow machine
-    const median = this._samples.sort((a, b) => a - b)[60];
-    this._samples.length = 0;
+    const median = this._samples.sort((a, b) => a - b)[this._samples.length >> 1];
+    this._samples.length = 0; this._sampled = 0;
     const target = this.isMobile ? 1 / 24 : 1 / 52; // desktop aims for 60: step down below ~52
     if (median <= target || this._cooldown > 0) return;
     // A desktop first renders fewer pixels at MEDIUM, which the television of
@@ -80,7 +82,8 @@ export class Quality {
     if (this.tier <= (this.isMobile ? 0 : 1)) {
       // one step of fewer pixels; if that was not enough the machine is short
       // of more than pixels (the processor, most often), and only LOW helps
-      if (this.scale > 0.75 && !(this.tier > 0 && this.scale < 1)) {
+      // under 20 frames a second fewer pixels will not be enough: straight to LOW
+      if (this.scale > 0.75 && !(this.tier > 0 && this.scale < 1) && !(this.tier > 0 && median > 1 / 20)) {
         this.scale = 0.75;
         this._cooldown = 4;
         console.warn('[quality] sustained low fps — render scale', this.scale);
@@ -104,7 +107,7 @@ export class Quality {
     this.wantLow = false;
     this.tier = 0; this.scale = 1;                     // LOW has no post pass: the full pixel count is affordable again
     window.__app?.soul?._rebuildScatter?.();          // the chunks around are redressed at LOW's density, nearest first
-    this._cooldown = 12; this._samples.length = 0;
+    this._cooldown = 12; this._samples.length = 0; this._sampled = 0;
     console.warn('[quality] still slow — stepping down to', this.p.name);
     if (this.onDowngrade) this.onDowngrade(this.tier);
     return true;
