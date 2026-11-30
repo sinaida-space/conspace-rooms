@@ -16,8 +16,8 @@ import { t as tr } from './i18n.js';
 
 const IN = 0.2;             // seconds: the screen going black
 const MIN_HOLD = 2.6;       // seconds black at the least, so the lines and the question can be read
-const MAX_HOLD = 14;        // seconds black at the most, whatever is still unbuilt
-const PRIME = 4;            // frames of the new stage drawn under the black before it lifts
+const MAX_HOLD = 6;         // seconds black at the most: what is still unbuilt finishes in sight, a slow machine never waits long
+const PRIME = 2;            // frames of the new stage drawn under the black before it lifts
 const OUT = 0.6;            // seconds: the black lifting
 const ASK_AT = 0.9;          // seconds: the question comes under the lines
 export const TUNNEL_SWAP = IN;                          // the world underneath changes once the screen is black

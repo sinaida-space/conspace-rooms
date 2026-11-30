@@ -32,7 +32,7 @@ export function openDebug(app) {
     if (now - since >= 2000) {
       const s = window.__app?.soul, tn = window.__app?.tunnel;
       live.textContent = `fps ${(n * 1000 / (now - since)).toFixed(0)}, worst ${worst.toFixed(0)} ms\n`
-        + `tier ${q.tier} (${q.p?.name}), scale ${q.scale}, post ${q.p?.post ? 'on' : 'off'}\n`
+        + `tier ${q.tier} (${q.p?.name}), scale ${q.scale}, post ${q.p?.post ? 'on' : 'off'}, code ${q.applyPending ? 'new' : 'OLD'}\n`
         + `stage ${s?.stage?.stage ?? '-'}, chunks ${s?.chunkStuff?.size ?? '-'}\n`
         + (tn?.active ? `black: paint ${s?._paint?.length ?? 0}, rebuild ${s?._rebuildQueue?.length ?? 0}, plants ${s?._plantsLoading ? 'loading' : 'ok'}` : 'no crossing');
       n = 0; worst = 0; since = now;
