@@ -890,10 +890,21 @@ body.walking input, body.walking textarea, body.walking [contenteditable] { -web
 #portal-boot.on { opacity: 1; visibility: visible; transition: opacity 0.45s ease; }
 #portal-boot.on.out { opacity: 0; transition: opacity 0.6s ease; }
 #portal-boot .pb-lines {
-  margin: 0; padding: 0; box-sizing: content-box;
-  font: inherit; font-size: clamp(12px, 2.4vw, 22px); line-height: 1.7;
-  color: var(--fg); white-space: pre; text-align: left;
+  font-size: clamp(12px, 2.4vw, 22px); line-height: 1.7;
+  color: var(--fg); text-align: left;
   text-shadow: 0 0 6px rgba(57, 255, 106, 0.45);
 }
-#portal-boot .pb-cursor { animation: blink 1s steps(1) infinite; }
-@media (prefers-reduced-motion: reduce) { #portal-boot .pb-cursor { animation: none; } }
+/* typing (tunnel.js): a black cover steps aside a character at a time, the cursor on its edge */
+#portal-boot .pb-line { position: relative; white-space: pre; overflow: hidden; padding-right: 1em; }
+#portal-boot .pb-cover {
+  position: absolute; inset: 0; background: #000; will-change: transform;
+  animation: pb-type var(--d) steps(var(--n), end) var(--at) both;
+}
+#portal-boot:not(.on) .pb-cover { animation: none; }
+#portal-boot .pb-cover b { display: inline-block; font-weight: inherit; animation: pb-on 0s linear var(--on) both, pb-off 0s linear var(--off) forwards; }
+#portal-boot .pb-cover i { font-style: normal; animation: pb-blink 1s steps(1) infinite; }
+@keyframes pb-type { from { transform: translateX(0); } to { transform: translateX(var(--w)); } }
+@keyframes pb-on { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pb-off { to { opacity: 0; } }
+@keyframes pb-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #portal-boot .pb-cover i { animation: none; } }

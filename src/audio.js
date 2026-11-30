@@ -406,6 +406,39 @@ export class AudioEngine {
     };
     breath(t, inT + 0.3, 700, 1700, 0.35);                                   // the inhale
     for (const b0 of [t + inT + 0.25, t + inT + 1.05]) { tone(b0, 90, 0.7, 0.25, 'sine', 40, 0.015); tone(b0 + 0.22, 90, 0.45, 0.25, 'sine', 40, 0.015); }   // lub-dub, twice
+    // the old computer loading the next room while the screen is black: one
+    // short beep of its self-test, then the hard disk seeking, a sparse
+    // chatter of clicks over the hum of its spindle, until the black lifts.
+    // All of it is scheduled on the audio clock, so a busy main thread never
+    // stutters it.
+    const black = t + inT;
+    tone(black, 1000, 0.06, 0.16, 'square', null, 0.002);                    // the self-test beep
+    if (!this._disk) {                                                       // four seconds of seeking, built once, looped
+      const n = ctx.sampleRate * 4, b = this._disk = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+      let i = Math.floor(ctx.sampleRate * 0.05);
+      while (i < n) {
+        const burst = 1 + Math.floor(Math.random() * 6);                    // a seek: a few clicks close together
+        for (let k = 0; k < burst && i < n; k++) {
+          const len = Math.floor(ctx.sampleRate * (0.002 + Math.random() * 0.004)), v = 0.5 + Math.random() * 0.5;
+          for (let j = 0; j < len && i + j < n; j++) d[i + j] += (Math.random() * 2 - 1) * v * Math.pow(1 - j / len, 3);
+          i += Math.floor(ctx.sampleRate * (0.012 + Math.random() * 0.03));
+        }
+        i += Math.floor(ctx.sampleRate * (0.05 + Math.random() * 0.35));    // a pause before the next seek
+      }
+    }
+    const disk = ctx.createBufferSource(); disk.buffer = this._disk; disk.loop = true;
+    const dbp = ctx.createBiquadFilter(); dbp.type = 'bandpass'; dbp.frequency.value = 2600; dbp.Q.value = 1.2;
+    const dg = ctx.createGain(); env(dg, [[black, 0], [black + 0.15, 0.22]]);
+    disk.connect(dbp); dbp.connect(dg); dg.connect(bus);
+    const hum = ctx.createOscillator(); hum.type = 'sine'; hum.frequency.value = 120;   // the spindle
+    const hg = ctx.createGain(); env(hg, [[black, 0], [black + 0.4, 0.025]]);
+    hum.connect(hg); hg.connect(bus);
+    disk.start(black + 0.25); hum.start(black);
+    const stopDisk = at => {
+      for (const g of [dg, hg]) { g.gain.cancelScheduledValues(at); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3); }
+      disk.stop(at + 0.35); hum.stop(at + 0.35);
+    };
+
     // the exhale and the new place's answer wait for the black to lift
     // (crossingOpen), however long a slow computer keeps it
     const opening = open => {
@@ -430,7 +463,9 @@ export class AudioEngine {
       }
       setTimeout(() => bus.disconnect(), (out + 8) * 1000);
     };
-    this._crossOpen = () => opening(ctx.currentTime + 0.02);
+    let opened = false;
+    this._crossOpen = () => { opened = true; const at = ctx.currentTime + 0.02; stopDisk(at); opening(at); };
+    setTimeout(() => { if (!opened) { opened = true; stopDisk(ctx.currentTime); } }, 20000);   // never past the longest black
     setTimeout(() => bus.disconnect(), 40000);             // the longest black and the answer's ring, whatever happens
   }
   // the black of a crossing lifts: the exhale, and the new place answers

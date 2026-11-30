@@ -19,31 +19,39 @@ const MAX_HOLD = 14;        // seconds black at the most, whatever is still unbu
 const PRIME = 4;            // frames of the new stage drawn under the black before it lifts
 const OUT = 0.6;            // seconds: the black lifting
 const TYPE = 0.035;         // seconds a character
+const TYPE_AT = 0.3;        // seconds: the first line starts as the screen is nearly black
+const LINE_GAP = 0.25;      // seconds between the two lines
 export const TUNNEL_SWAP = IN;                          // the world underneath changes once the screen is black
-export const TUNNEL_TIMES = { inT: IN, hold: MIN_HOLD, out: OUT };   // for the crossing's sound (audio.js)
+export const TUNNEL_TIMES = { inT: IN, hold: MIN_HOLD, out: OUT, typeAt: TYPE_AT };   // for the crossing's sound (audio.js)
 
 export function createTunnel() {
   const el = document.createElement('div');
   el.id = 'portal-boot';
   el.setAttribute('aria-live', 'polite');
-  el.innerHTML = '<pre class="pb-lines"></pre>';
+  el.innerHTML = '<div class="pb-lines"></div>';
   document.body.appendChild(el);
-  const pre = el.querySelector('.pb-lines');
+  const box = el.querySelector('.pb-lines');
 
   // t: seconds into the crossing, -1 when none runs · phase: 'in' | 'black' | 'prime' | 'out'
   // the clock is the wall clock, not frames: a slow machine types as fast and waits as long
-  let t = -1, t0 = 0, phase = null, blackAt = 0, primed = 0, outAt = 0, frozen = false;
-  let swap = null, done = null, ready = null, onOpen = null, lines = ['', ''], shown = '';
+  let t = -1, t0 = 0, phase = null, blackAt = 0, primed = 0, outAt = 0, frozen = false, typedBy = 0;
+  let swap = null, done = null, ready = null, onOpen = null;
 
-  const write = text => { if (text !== shown) { shown = text; pre.innerHTML = text; } };
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  // the two lines as far as they are typed by now, the cursor at the end
-  const typed = x => {
-    const n1 = lines[0].length, k = Math.max(0, Math.floor((x - 0.15) / TYPE));
-    const a = lines[0].slice(0, k), b = k > n1 + 6 ? lines[1].slice(0, k - n1 - 6) : '';
-    return esc(a) + (b || k > n1 + 6 ? '\n' + esc(b) : '') + '<span class="pb-cursor">_</span>';
+  // The typing is a CSS animation, not JavaScript: a black cover with the
+  // cursor at its edge steps aside one character at a time (a transform,
+  // which the browser moves off the main thread), so the letters come at an
+  // even pace while the main thread is busy building the next stage.
+  const typeLines = lines => {
+    const n = lines.map(l => l.length);                // the full text is laid out from the start: the block never moves
+    const start = [TYPE_AT, TYPE_AT + n[0] * TYPE + LINE_GAP];
+    box.innerHTML = lines.map((l, i) => `<div class="pb-line"><span>${esc(l)}</span>`
+      + `<span class="pb-cover" style="--n:${n[i]};--d:${(n[i] * TYPE).toFixed(3)}s;--at:${start[i]}s">`
+      + `<b style="--on:${start[i]}s;--off:${i ? 999 : start[1]}s"><i>_</i></b></span></div>`).join('');
+    // the cover travels the line's measured width: the font's advance, not the ch unit, which can differ
+    for (const line of box.children) line.lastChild.style.setProperty('--w', line.firstChild.getBoundingClientRect().width + 'px');
+    return start[1] + n[1] * TYPE;
   };
-
   const finish = () => {
     t = -1; phase = null;
     el.classList.remove('on');
@@ -66,10 +74,8 @@ export function createTunnel() {
       t = 0; t0 = performance.now(); phase = 'in'; blackAt = IN; primed = 0;
       swap = onSwap; done = onDone; ready = opts.ready || null; onOpen = opts.onOpen || null;
       const L = tr('portalBoot')?.[to] || ['', ''];
-      lines = [L[0], L[1]];
-      pre.style.width = Math.max(lines[0].length, lines[1].length) + 1 + 'ch';   // the block stays put while it is typed
-      write('');
       el.classList.remove('out');
+      typedBy = typeLines([L[0] || '', L[1] || '']) + 0.4;
       el.classList.add('on');
     },
     // checks only: hold the crossing at a moment (seconds), or let it go on (null)
@@ -87,17 +93,15 @@ export function createTunnel() {
       if (phase === 'in' && t >= IN) { phase = 'black'; blackAt = t; }
       if (swap && t >= TUNNEL_SWAP) { const f = swap; swap = null; f(); }
       if (phase === 'black' && !frozen) {
-        const typedAll = t > 0.15 + (lines[0].length + 6 + lines[1].length) * TYPE + 0.4;
         const black = t - blackAt;
-        if ((black >= MIN_HOLD && typedAll && (!ready || ready())) || black >= MAX_HOLD) phase = 'prime';
+        if ((black >= MIN_HOLD && t >= typedBy && (!ready || ready())) || black >= MAX_HOLD) phase = 'prime';
       } else if (phase === 'prime' && !frozen) {
         if (++primed >= PRIME) {
           phase = 'out'; outAt = t;
           el.classList.add('out');
           const f = onOpen; onOpen = null; f?.();
         }
-      } else if (phase === 'out' && !frozen && t >= outAt + OUT) { finish(); return; }
-      write(typed(t));
+      } else if (phase === 'out' && !frozen && t >= outAt + OUT) finish();
     },
     dispose() { el.remove(); },
   };
