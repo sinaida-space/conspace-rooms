@@ -15,12 +15,10 @@ export class Quality {
     this.device = detectDevice();
     this.isMobile = this.device.isMobile;
     const forced = new URLSearchParams(location.search).get('tier');
-    let saved = null;
-    try { saved = localStorage.getItem('conspace-tier'); } catch (e) { /* storage blocked */ }
+    // a tier remembered by an earlier version is let go: the detection decides each visit
+    try { localStorage.removeItem('conspace-tier'); } catch (e) { /* storage blocked */ }
     this.forced = forced !== null;
-    if (forced !== null) this.tier = +forced;
-    else if (saved !== null) this.tier = +saved;
-    else this.tier = this.detect();
+    this.tier = forced !== null ? +forced : this.detect();
     this.tier = Math.max(0, Math.min(2, this.tier | 0));
     // FPS governor state
     this._samples = [];
@@ -40,9 +38,14 @@ export class Quality {
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
       gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
     } catch (e) { /* no webgl — main.js will show an error anyway */ }
-    if (/(intel|iris|uhd|hd graphics)/i.test(gpu) && !/(arc)/i.test(gpu)) return 1;
-    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return 1;
-    return 2;
+    // a two-core machine starts low: shadows and the denser chunks would not keep up
+    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) return 0;
+    // HIGH only for the strong graphics chips. A chunk keeps the density it was
+    // built with, so a laptop that starts high and is stepped down stays slow
+    // until the visit ends: everything else starts at MEDIUM (base Apple M
+    // chips, integrated Intel and AMD, and browsers that hide the name)
+    if (/(nvidia|geforce|rtx|gtx|quadro|radeon (rx|pro)|apple m\d+ (pro|max|ultra)|intel.*arc)/i.test(gpu)) return 2;
+    return 1;
   }
 
   get p() { return TABLE[this.tier]; }
