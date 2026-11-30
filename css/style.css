@@ -885,26 +885,20 @@ body.walking input, body.walking textarea, body.walking [contenteditable] { -web
   position: fixed; inset: 0; z-index: 40; background: #000;
   display: flex; align-items: center; justify-content: center;
   opacity: 0; visibility: hidden; pointer-events: none;
-  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
-#portal-boot.on { opacity: 1; visibility: visible; transition: opacity 0.45s ease; }
+#portal-boot.on { opacity: 1; visibility: visible; transition: opacity 0.2s ease; }
 #portal-boot.on.out { opacity: 0; transition: opacity 0.6s ease; }
 #portal-boot .pb-lines {
   font-size: clamp(12px, 2.4vw, 22px); line-height: 1.7;
   color: var(--fg); text-align: left;
   text-shadow: 0 0 6px rgba(57, 255, 106, 0.45);
 }
-/* typing (tunnel.js): a black cover steps aside a character at a time, the cursor on its edge */
-#portal-boot .pb-line { position: relative; white-space: pre; overflow: hidden; padding-right: 1em; }
-#portal-boot .pb-cover {
-  position: absolute; inset: 0; background: #000; will-change: transform;
-  animation: pb-type var(--d) steps(var(--n), end) var(--at) both;
-}
-#portal-boot:not(.on) .pb-cover { animation: none; }
-#portal-boot .pb-cover b { display: inline-block; font-weight: inherit; animation: pb-on 0s linear var(--on) both, pb-off 0s linear var(--off) forwards; }
-#portal-boot .pb-cover i { font-style: normal; animation: pb-blink 1s steps(1) infinite; }
-@keyframes pb-type { from { transform: translateX(0); } to { transform: translateX(var(--w)); } }
-@keyframes pb-on { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pb-off { to { opacity: 0; } }
+/* the lines flicker on like an old screen, the question follows (tunnel.js) */
+#portal-boot .pb-line { white-space: pre; }
+#portal-boot.on .pb-line { animation: pb-flicker 0.5s steps(1) both; }
+#portal-boot.on .pb-ask { margin-top: 1.2em; color: var(--accent, var(--fg)); animation: pb-flicker 0.5s steps(1) var(--at) both; }
+#portal-boot .pb-ask i { font-style: normal; animation: pb-blink 1s steps(1) infinite; }
+@keyframes pb-flicker { 0% { opacity: 0; } 15% { opacity: 1; } 30% { opacity: 0.2; } 45% { opacity: 1; } 60% { opacity: 0.5; } 75%, 100% { opacity: 1; } }
 @keyframes pb-blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #portal-boot .pb-cover i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #portal-boot.on .pb-line, #portal-boot.on .pb-ask, #portal-boot .pb-ask i { animation: none; } }

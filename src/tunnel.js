@@ -1,7 +1,8 @@
 // ── conspace-rooms · tunnel.js ──────────────────────────────────────────────
 // The crossing between stages: an old computer loading the next room.
 // Walking through a portal the screen goes black, and in its middle two DOS
-// lines are typed, one closing the stage left behind, one opening the next.
+// lines flicker on, one closing the stage left behind, one opening the next,
+// and under them the question the walk began with.
 // While it is black the world underneath is not drawn at all, so the whole
 // machine works on the new stage (its colours, its canvases, its rooms,
 // its shaders). The black stays until that work is done, however long a
@@ -13,16 +14,14 @@
 // crossing's sound (audio.js), soulpath.js and the checks (tests/portal.mjs).
 import { t as tr } from './i18n.js';
 
-const IN = 0.45;            // seconds: the screen going black
-const MIN_HOLD = 1.8;       // seconds black at the least, so both lines can be read
+const IN = 0.2;             // seconds: the screen going black
+const MIN_HOLD = 2.6;       // seconds black at the least, so the lines and the question can be read
 const MAX_HOLD = 14;        // seconds black at the most, whatever is still unbuilt
 const PRIME = 4;            // frames of the new stage drawn under the black before it lifts
 const OUT = 0.6;            // seconds: the black lifting
-const TYPE = 0.035;         // seconds a character
-const TYPE_AT = 0.3;        // seconds: the first line starts as the screen is nearly black
-const LINE_GAP = 0.25;      // seconds between the two lines
+const ASK_AT = 0.9;          // seconds: the question comes under the lines
 export const TUNNEL_SWAP = IN;                          // the world underneath changes once the screen is black
-export const TUNNEL_TIMES = { inT: IN, hold: MIN_HOLD, out: OUT, typeAt: TYPE_AT };   // for the crossing's sound (audio.js)
+export const TUNNEL_TIMES = { inT: IN, hold: MIN_HOLD, out: OUT };   // for the crossing's sound (audio.js)
 
 export function createTunnel() {
   const el = document.createElement('div');
@@ -34,23 +33,17 @@ export function createTunnel() {
 
   // t: seconds into the crossing, -1 when none runs · phase: 'in' | 'black' | 'prime' | 'out'
   // the clock is the wall clock, not frames: a slow machine types as fast and waits as long
-  let t = -1, t0 = 0, phase = null, blackAt = 0, primed = 0, outAt = 0, frozen = false, typedBy = 0;
+  let t = -1, t0 = 0, phase = null, blackAt = 0, primed = 0, outAt = 0, frozen = false;
   let swap = null, done = null, ready = null, onOpen = null;
 
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  // The typing is a CSS animation, not JavaScript: a black cover with the
-  // cursor at its edge steps aside one character at a time (a transform,
-  // which the browser moves off the main thread), so the letters come at an
-  // even pace while the main thread is busy building the next stage.
-  const typeLines = lines => {
-    const n = lines.map(l => l.length);                // the full text is laid out from the start: the block never moves
-    const start = [TYPE_AT, TYPE_AT + n[0] * TYPE + LINE_GAP];
-    box.innerHTML = lines.map((l, i) => `<div class="pb-line"><span>${esc(l)}</span>`
-      + `<span class="pb-cover" style="--n:${n[i]};--d:${(n[i] * TYPE).toFixed(3)}s;--at:${start[i]}s">`
-      + `<b style="--on:${start[i]}s;--off:${i ? 999 : start[1]}s"><i>_</i></b></span></div>`).join('');
-    // the cover travels the line's measured width: the font's advance, not the ch unit, which can differ
-    for (const line of box.children) line.lastChild.style.setProperty('--w', line.firstChild.getBoundingClientRect().width + 'px');
-    return start[1] + n[1] * TYPE;
+  // Nothing here is typed by JavaScript: the two lines are there at once and
+  // flicker on like an old screen, the question comes under them a moment
+  // later, its cursor blinking. All of it is CSS opacity, which the browser
+  // runs off the main thread, so it stays even while the next stage is built.
+  const show = (lines, question) => {
+    box.innerHTML = lines.map(l => `<div class="pb-line">${esc(l)}</div>`).join('')
+      + `<div class="pb-line pb-ask" style="--at:${ASK_AT}s">${esc(question)}<i>_</i></div>`;
   };
   const finish = () => {
     t = -1; phase = null;
@@ -75,7 +68,7 @@ export function createTunnel() {
       swap = onSwap; done = onDone; ready = opts.ready || null; onOpen = opts.onOpen || null;
       const L = tr('portalBoot')?.[to] || ['', ''];
       el.classList.remove('out');
-      typedBy = typeLines([L[0] || '', L[1] || '']) + 0.4;
+      show([L[0] || '', L[1] || ''], tr('loadingLines')?.[0] || '');
       el.classList.add('on');
     },
     // checks only: hold the crossing at a moment (seconds), or let it go on (null)
@@ -94,7 +87,7 @@ export function createTunnel() {
       if (swap && t >= TUNNEL_SWAP) { const f = swap; swap = null; f(); }
       if (phase === 'black' && !frozen) {
         const black = t - blackAt;
-        if ((black >= MIN_HOLD && t >= typedBy && (!ready || ready())) || black >= MAX_HOLD) phase = 'prime';
+        if ((black >= MIN_HOLD && (!ready || ready())) || black >= MAX_HOLD) phase = 'prime';
       } else if (phase === 'prime' && !frozen) {
         if (++primed >= PRIME) {
           phase = 'out'; outAt = t;

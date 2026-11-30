@@ -406,37 +406,68 @@ export class AudioEngine {
     };
     breath(t, inT + 0.3, 700, 1700, 0.35);                                   // the inhale
     for (const b0 of [t + inT + 0.25, t + inT + 1.05]) { tone(b0, 90, 0.7, 0.25, 'sine', 40, 0.015); tone(b0 + 0.22, 90, 0.45, 0.25, 'sine', 40, 0.015); }   // lub-dub, twice
-    // the old computer loading the next room while the screen is black: one
-    // short beep of its self-test, then the hard disk seeking, a sparse
-    // chatter of clicks over the hum of its spindle, until the black lifts.
-    // All of it is scheduled on the audio clock, so a busy main thread never
-    // stutters it.
+    // The old computer loading the next room while the screen is black: the
+    // hard disk grinding and seeking, and a dial-up modem calling out (dial
+    // tone, the number, the answer tone, the screech of the handshake, then
+    // the hiss of the line), until the black lifts. Everything goes through
+    // one gain that is faded out then; all of it on the audio clock, so a busy
+    // main thread never stutters it.
     const black = t + inT;
-    tone(black, 1000, 0.06, 0.16, 'square', null, 0.002);                    // the self-test beep
-    if (!this._disk) {                                                       // four seconds of seeking, built once, looped
+    const pc = ctx.createGain(); pc.gain.value = 1; pc.connect(bus);
+    if (!this._disk) {                                                       // four seconds of grinding and seeking, built once, looped
       const n = ctx.sampleRate * 4, b = this._disk = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
-      let i = Math.floor(ctx.sampleRate * 0.05);
+      const sr = ctx.sampleRate;
+      // the grind: noise rasped at a wandering 35 to 70 Hz, swelling and fading
+      let ph = 0, rate = 45, lp = 0;
+      for (let i = 0; i < n; i++) {
+        if (i % 2000 === 0) rate += (35 + Math.random() * 35 - rate) * 0.3;
+        ph += rate / sr;
+        const rasp = Math.pow(1 - (ph % 1), 4), swell = 0.5 + 0.5 * Math.sin(i / sr * 2.3 + Math.sin(i / sr * 0.7) * 2);
+        lp += ((Math.random() * 2 - 1) - lp) * 0.35;
+        d[i] = lp * rasp * swell * 0.55;
+      }
+      // the seeks: a few clicks close together, then a pause
+      let i = Math.floor(sr * 0.05);
       while (i < n) {
-        const burst = 1 + Math.floor(Math.random() * 6);                    // a seek: a few clicks close together
+        const burst = 1 + Math.floor(Math.random() * 6);
         for (let k = 0; k < burst && i < n; k++) {
-          const len = Math.floor(ctx.sampleRate * (0.002 + Math.random() * 0.004)), v = 0.5 + Math.random() * 0.5;
+          const len = Math.floor(sr * (0.002 + Math.random() * 0.004)), v = 0.5 + Math.random() * 0.5;
           for (let j = 0; j < len && i + j < n; j++) d[i + j] += (Math.random() * 2 - 1) * v * Math.pow(1 - j / len, 3);
-          i += Math.floor(ctx.sampleRate * (0.012 + Math.random() * 0.03));
+          i += Math.floor(sr * (0.012 + Math.random() * 0.03));
         }
-        i += Math.floor(ctx.sampleRate * (0.05 + Math.random() * 0.35));    // a pause before the next seek
+        i += Math.floor(sr * (0.05 + Math.random() * 0.35));
       }
     }
     const disk = ctx.createBufferSource(); disk.buffer = this._disk; disk.loop = true;
-    const dbp = ctx.createBiquadFilter(); dbp.type = 'bandpass'; dbp.frequency.value = 2600; dbp.Q.value = 1.2;
-    const dg = ctx.createGain(); env(dg, [[black, 0], [black + 0.15, 0.22]]);
-    disk.connect(dbp); dbp.connect(dg); dg.connect(bus);
-    const hum = ctx.createOscillator(); hum.type = 'sine'; hum.frequency.value = 120;   // the spindle
-    const hg = ctx.createGain(); env(hg, [[black, 0], [black + 0.4, 0.025]]);
-    hum.connect(hg); hg.connect(bus);
-    disk.start(black + 0.25); hum.start(black);
+    const dbp = ctx.createBiquadFilter(); dbp.type = 'bandpass'; dbp.frequency.value = 1800; dbp.Q.value = 0.7;
+    const dg = ctx.createGain(); env(dg, [[black, 0], [black + 0.15, 0.3]]);
+    disk.connect(dbp); dbp.connect(dg); dg.connect(pc);
+    disk.start(black);
+    // the modem, quieter than the disk: its tones are piercing
+    const mg = ctx.createGain(); mg.gain.value = 0.05; mg.connect(pc);
+    const beep = (t0, dur, freqs, type = 'sine', v = 1) => {
+      const g = ctx.createGain(); env(g, [[t0, 0], [t0 + 0.005, v], [t0 + dur - 0.01, v], [t0 + dur, 0]]); g.connect(mg);
+      for (const f of freqs) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + dur + 0.02); }
+    };
+    let m = black + 0.1;
+    beep(m, 0.45, [350, 440]); m += 0.5;                                     // the dial tone
+    const KEYS = [[697, 1209], [770, 1336], [852, 1477], [697, 1336], [941, 1336], [770, 1209], [852, 1336]];
+    for (const k of KEYS) { beep(m, 0.07, k); m += 0.1; }                   // the number
+    m += 0.25;
+    beep(m, 0.9, [2100], 'sine', 0.8); m += 0.95;                            // the answer tone
+    // the handshake: tones leaping between pairs, a buzz under them, hiss on top
+    for (let k = 0; k < 26; k++) {
+      const f = [1200, 2200, 980, 1180, 1650, 1850, 2400][Math.floor(Math.random() * 7)];
+      beep(m, 0.06, [f, f * 1.01], k % 3 ? 'square' : 'sawtooth', 0.35); m += 0.06;
+    }
+    const hiss = ctx.createBufferSource(); hiss.buffer = this._breath; hiss.loop = true; hiss.start(m - 1.4);
+    const hhp = ctx.createBiquadFilter(); hhp.type = 'bandpass'; hhp.frequency.value = 1800; hhp.Q.value = 0.5;
+    const hg = ctx.createGain(); env(hg, [[m - 1.4, 0], [m - 1.2, 0.8], [m, 0.35]]);
+    hiss.connect(hhp); hhp.connect(hg); hg.connect(mg);
     const stopDisk = at => {
-      for (const g of [dg, hg]) { g.gain.cancelScheduledValues(at); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3); }
-      disk.stop(at + 0.35); hum.stop(at + 0.35);
+      pc.gain.cancelScheduledValues(at); pc.gain.setValueAtTime(1, at); pc.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+      disk.stop(at + 0.4); hiss.stop(at + 0.4);
+      setTimeout(() => pc.disconnect(), Math.max(0, (at - ctx.currentTime + 0.5) * 1000));
     };
 
     // the exhale and the new place's answer wait for the black to lift
