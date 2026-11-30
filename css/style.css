@@ -897,7 +897,7 @@ body.walking input, body.walking textarea, body.walking [contenteditable] { -web
 /* the lines flicker on like an old screen, the question follows (tunnel.js) */
 #portal-boot .pb-line { white-space: pre; }
 #portal-boot.on .pb-line { animation: pb-flicker 0.5s steps(1) both; }
-#portal-boot.on .pb-ask { margin-top: 1.2em; color: var(--accent, var(--fg)); animation: pb-flicker 0.5s steps(1) var(--at) both; }
+#portal-boot.on .pb-ask { margin-top: 1.2em; animation: pb-flicker 0.5s steps(1) var(--at) both; }
 #portal-boot .pb-ask i { font-style: normal; animation: pb-blink 1s steps(1) infinite; }
 @keyframes pb-flicker { 0% { opacity: 0; } 15% { opacity: 1; } 30% { opacity: 0.2; } 45% { opacity: 1; } 60% { opacity: 0.5; } 75%, 100% { opacity: 1; } }
 @keyframes pb-blink { 50% { opacity: 0; } }

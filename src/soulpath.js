@@ -1575,8 +1575,8 @@ export class SoulPath {
       if (!wasLocked && !this._carded) P.locked = false;
       this._prevPos = { x: P.pos.x, z: P.pos.y };
     }, {
-      // the black lifts once the new stage is built: canvases painted, chunks redressed
-      ready: () => this.stage.stage === target && !this._paint.length && !this._rebuildQueue?.length,
+      // the black lifts once the new stage is built: canvases painted, chunks redressed, the light's plants loaded
+      ready: () => this.stage.stage === target && !this._paint.length && !this._rebuildQueue?.length && !this._plantsLoading,
       onOpen: () => this.audio?.crossingOpen?.(),
     });
   }
@@ -2669,17 +2669,18 @@ export class SoulPath {
       tv.tex.needsUpdate = true;
       return true;
     }
-    // snow: redraw every other frame, grey-white dots on black, a rolling bar
-    if ((tv.frame++ & 1) === 0) {
-      if (!tv.img) tv.img = g.createImageData(W, H);
-      const d = tv.img.data, bar = (performance.now() / 12) % H;
-      for (let i = 0; i < W * H; i++) {
-        const y = (i / W) | 0;
-        let v = Math.random() < 0.5 ? Math.random() * 90 : 120 + Math.random() * 135;
-        if (Math.abs(y - bar) < 8) v *= 1.25;
-        d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
-      }
-      g.putImageData(tv.img, 0, 0);
+    // snow: grey-white dots on black and a rolling bar. Six frames of dots
+    // are made once and dealt at random, a new one every third frame: the
+    // static looks the same and costs a copy, not a pass over every pixel
+    if ((tv.frame++ % 3) === 0) {
+      if (!tv.snow) tv.snow = Array.from({ length: 6 }, () => {
+        const img = g.createImageData(W, H), d = img.data;
+        for (let i = 0; i < W * H; i++) { const v = Math.random() < 0.5 ? Math.random() * 90 : 120 + Math.random() * 135; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+        return img;
+      });
+      g.putImageData(tv.snow[(Math.random() * tv.snow.length) | 0], 0, 0);
+      g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      g.fillRect(0, ((now / 12) % H) - 8, W, 16);
       tv.tex.needsUpdate = true;
     }
     return false;
@@ -3829,7 +3830,9 @@ export class SoulPath {
       // the light's ten plants, built and compiled now, under the tunnel, not in the frame a chunk first wants one
       if (this.stage.stage === 2 && !this._plantsWarm) {
         this._plantsWarm = true;
-        warmPlants(LIGHT_PLANTS.flatMap(n => ['accept-corner:' + n, 'accept-middle:' + n]), this.atmo).then(gs => gs.forEach(g => this._warm(g))).catch(() => {});
+        this._plantsLoading = true;                    // the crossing's black waits for them (_cross ready)
+        warmPlants(LIGHT_PLANTS.flatMap(n => ['accept-corner:' + n, 'accept-middle:' + n]), this.atmo).then(gs => gs.forEach(g => this._warm(g))).catch(() => {})
+          .finally(() => { this._plantsLoading = false; });
       }
       this._rebuildScatter();
       for (const st of this.chunkStuff.values()) if (st.ward) st.ward.group.visible = this.stage.stage === 0;

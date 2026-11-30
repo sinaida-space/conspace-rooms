@@ -94,6 +94,10 @@ async function boot() {
   const quality = new Quality();
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.tier > 0, powerPreference: 'high-performance' });
+  // three.js reads every new shader's error log by default, which makes the
+  // frame wait for the driver to finish compiling it: the long stalls of a
+  // walk on a slow computer. The log is read only on a debugging visit.
+  renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('debug');
   renderer.setPixelRatio(quality.pixelRatio);
   // when the governor steps the tier down, render fewer pixels right away
   quality.onDowngrade = () => {
