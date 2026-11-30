@@ -1568,6 +1568,7 @@ export class SoulPath {
     const wasLocked = P.locked;
     P.locked = true;                                      // the screen is black: nobody walks blind
     tunnel.start(this.stage.stage, target, () => {
+      this.quality.applyPending?.();                      // a slow machine goes LOW here, where the change of light is not seen
       this.stage.go(target);
       this.stage.t = 1;                                   // no blend to watch: the new stage stands whole when the black lifts
     }, () => {

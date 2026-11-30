@@ -25,6 +25,7 @@ export class Quality {
     this._cooldown = 0;
     this.scale = 1;          // render scale, 1 down to 0.6 (govern)
     this.onDowngrade = null;
+    this.wantLow = false;    // LOW is due at the next crossing (govern, applyPending)
   }
 
   detect() {
@@ -71,21 +72,42 @@ export class Quality {
     this._samples.length = 0;
     const target = this.isMobile ? 1 / 24 : 1 / 52; // desktop aims for 60: step down below ~52
     if (median <= target || this._cooldown > 0) return;
-    // a desktop never drops to tier 0: that tier has no lamp shadows and a
-    // denser fog, and the whole corridor would change its light mid-walk.
-    // At the lowest tier allowed it renders fewer pixels instead, which the
-    // television of the post pass hides, down to 0.6 of them
+    // A desktop first renders fewer pixels at MEDIUM, which the television of
+    // the post pass hides, down to 0.6 of them. Still slow there, it goes LOW
+    // (no post pass, a denser fog, fewer things in the chunks built from now
+    // on, all of them at the next crossing): a change of light, but a smooth
+    // walk matters more
     if (this.tier <= (this.isMobile ? 0 : 1)) {
-      if (this.scale <= 0.6) return;
-      this.scale = Math.max(0.6, +(this.scale - 0.15).toFixed(2));
-      this._cooldown = 8;
-      console.warn('[quality] sustained low fps — render scale', this.scale);
+      // one step of fewer pixels; if that was not enough the machine is short
+      // of more than pixels (the processor, most often), and only LOW helps
+      if (this.scale > 0.75 && !(this.tier > 0 && this.scale < 1)) {
+        this.scale = 0.75;
+        this._cooldown = 4;
+        console.warn('[quality] sustained low fps — render scale', this.scale);
+      } else if (this.tier > 0) {
+        this.wantLow = true;
+        this.applyPending();
+        return;
+      } else return;
     } else {
       this.tier--;
       this._cooldown = 12; // don't cascade
       console.warn('[quality] sustained low fps — stepping down to', this.p.name);
     }
     if (this.onDowngrade) this.onDowngrade(this.tier);
+  }
+
+  // A step down that waits for a moment nobody sees (the crossing's black):
+  // true when the tier changed.
+  applyPending() {
+    if (!this.wantLow || this.tier === 0) { this.wantLow = false; return false; }
+    this.wantLow = false;
+    this.tier = 0; this.scale = 1;                     // LOW has no post pass: the full pixel count is affordable again
+    window.__app?.soul?._rebuildScatter?.();          // the chunks around are redressed at LOW's density, nearest first
+    this._cooldown = 12; this._samples.length = 0;
+    console.warn('[quality] still slow — stepping down to', this.p.name);
+    if (this.onDowngrade) this.onDowngrade(this.tier);
+    return true;
   }
 
   persist(allowed) {
