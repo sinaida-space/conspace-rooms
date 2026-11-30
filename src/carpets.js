@@ -59,7 +59,7 @@ export function wearCarpet(mat, id) {
   mat.uniforms.uHasMap.value = 1;
   if (e.tex.image) { mat.uniforms.uMap.value = e.tex; return; }
   mat.uniforms.uMap.value = carpetBlank();
-  e.ready.then(t => { if (t) mat.uniforms.uMap.value = t; });
+  return e.ready.then(t => { if (t) mat.uniforms.uMap.value = t; });   // the wearer waits on it: no bare red slab while the picture loads
 }
 
 // Which carpet hangs or lies at (x, z): drawn from the chunk's own dice, never

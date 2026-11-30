@@ -105,7 +105,7 @@ export class Quality {
   applyPending() {
     if (!this.wantLow || this.tier === 0) { this.wantLow = false; return false; }
     this.wantLow = false;
-    this.tier = 0; this.scale = 1;                     // LOW has no post pass: the full pixel count is affordable again
+    this.tier = 0;                                     // the scale stays: on a big screen full pixels cost Safari more than the post pass did
     window.__app?.soul?._rebuildScatter?.();          // the chunks around are redressed at LOW's density, nearest first
     this._cooldown = 12; this._samples.length = 0; this._sampled = 0;
     console.warn('[quality] still slow — stepping down to', this.p.name);

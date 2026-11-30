@@ -1084,12 +1084,18 @@ export class SoulPath {
     const on = this.stage.stage === 1, paint = mesh.userData.paint;
     if (!on || !paint) { mesh.visible = on; return; }
     mesh.userData.paint = null;
-    if (!this._deferPaint) { paint(); mesh.visible = true; return; }
+    // a woven carpet's picture loads from a file: shown once it is there
+    const wear = () => {
+      const p = paint();
+      if (!p?.then) { mesh.visible = this.stage.stage === 1; return; }
+      mesh.visible = false;
+      p.then(() => { if (mesh.parent && !mesh.parent.userData.gone) mesh.visible = this.stage.stage === 1; });
+    };
+    if (!this._deferPaint) { wear(); return; }
     mesh.visible = false;
     this._paint.push(() => {
       if (!mesh.parent || mesh.parent.userData.gone) return;
-      paint();
-      mesh.visible = this.stage.stage === 1;
+      wear();
     });
   }
 
@@ -1582,7 +1588,7 @@ export class SoulPath {
       this._prevPos = { x: P.pos.x, z: P.pos.y };
     }, {
       // the black lifts once the new stage is built: canvases painted, chunks redressed, the light's plants loaded
-      ready: () => this.stage.stage === target && !this._paint.length && !this._rebuildQueue?.length && !this._plantsLoading,
+      ready: () => this.stage.stage === target && !this._paint.length && !this._rebuildNear() && !this._plantsLoading,
       onOpen: () => this.audio?.crossingOpen?.(),
     });
   }
@@ -2603,6 +2609,12 @@ export class SoulPath {
     const far = key => { const [cx, cz] = key.split(':').map(Number); return Math.hypot((cx + 0.5) * span - P.x, (cz + 0.5) * span - P.y); };
     this._rebuildQueue = [...this.chunkStuff.keys()].sort((a, b) => far(a) - far(b));
     this._stepRebuild();
+  }
+  // a chunk still to be redressed within sight: the crossing's black waits
+  // only for these, the far ones follow a chunk a frame once it has lifted
+  _rebuildNear() {
+    const P = this.player.pos, span = CHUNK * CELL;
+    return (this._rebuildQueue || []).some(key => { const [cx, cz] = key.split(':').map(Number); return Math.hypot((cx + 0.5) * span - P.x, (cz + 0.5) * span - P.y) < span * 1.6; });
   }
   _stepRebuild() {
     // under the crossing's black nothing is drawn: as many chunks as fit in 30 ms
