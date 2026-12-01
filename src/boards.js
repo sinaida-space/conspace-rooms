@@ -151,7 +151,7 @@ function drawRunnerTexture(seed) {
 export function rugTexture(seed, pal = null) { seed %= 4; return pooled('rugTexture|' + seed + '|' + (pal ? pal.field + pal.dark + pal.light : ''), () => drawRugTexture(seed, pal)); }
 function drawRugTexture(seed, pal = null) {
   const W = 432, H = 720, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'), r = rnd(seed * 7727 + 3);
+  const g = c.getContext('2d', { willReadFrequently: true }), r = rnd(seed * 7727 + 3);   // read back once for the pile: kept on the CPU, no GPU readback (slow in Safari)
   const RED = pal?.field || '#5e0a0f', DARK = pal?.dark || '#1f0608', CREAM = pal?.light || '#c9b199';
   g.fillStyle = RED; g.fillRect(0, 0, W, H);
   const edge = g.createRadialGradient(W / 2, H / 2, W * 0.3, W / 2, H / 2, H * 0.62);

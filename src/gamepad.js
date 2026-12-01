@@ -6,6 +6,7 @@
 //   left stick   walk and step aside        right stick   look round
 //   RT or L3     run                        A             look at a work / touch
 //   B            close, stop                Y             back to the middle
+//   D-pad        walk and turn (moves in the menu)
 //   Start        menu (D-pad moves in it, A chooses)
 
 const DEAD = 0.18;
@@ -23,14 +24,18 @@ export function pollGamepad(player, router) {
   if (!gp) { if (player) player.pad = null; return; }
   const b = i => !!gp.buttons[i]?.pressed;
   const ax = i => dz(gp.axes[i] || 0);
+  const menu = document.getElementById('hud-menu');
+  const inMenu = menu && !menu.classList.contains('hidden');
+  // the D-pad walks too, outside the menu: arcade sticks and pads switched to
+  // digital send their directions as these four buttons
+  const dp = (i, j) => (inMenu ? 0 : (b(i) ? 1 : 0) - (b(j) ? 1 : 0));
+  const clamp = v => Math.max(-1, Math.min(1, v));
   if (player) {
     player.pad = {
-      walk: -ax(1), strafe: ax(0), turn: ax(2), look: ax(3),
+      walk: clamp(-ax(1) + dp(12, 13)), strafe: ax(0), turn: clamp(ax(2) + dp(15, 14)), look: ax(3),
       run: (gp.buttons[7]?.value || 0) > 0.4 || b(10),
     };
   }
-  const menu = document.getElementById('hud-menu');
-  const inMenu = menu && !menu.classList.contains('hidden');
   const down = i => b(i) && !prev[i];
   if (down(0)) {
     if (inMenu) { if (menu.contains(document.activeElement)) document.activeElement.click(); }   // never a work behind the menu

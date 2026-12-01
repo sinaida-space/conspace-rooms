@@ -1,6 +1,10 @@
 # A static server that never lets the browser cache: python3 -m http.server keeps
-# serving old ES modules after an edit. Usage: python3 tools/nocache.py 4830
-import http.server, sys
+# serving old ES modules after an edit. Usage: python3 tools/nocache.py 4830 [host]
+# Serves the repository root from any folder; host 0.0.0.0 opens it to the
+# local network (a phone on the same Wi-Fi).
+import functools, http.server, pathlib, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -16,4 +20,5 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
 
-Server(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
+host = sys.argv[2] if len(sys.argv) > 2 else '127.0.0.1'
+Server((host, int(sys.argv[1])), functools.partial(Handler, directory=str(ROOT))).serve_forever()
