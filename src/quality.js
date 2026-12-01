@@ -15,18 +15,17 @@ export class Quality {
     this.device = detectDevice();
     this.isMobile = this.device.isMobile;
     const forced = new URLSearchParams(location.search).get('tier');
-    let saved = null;
-    try { saved = localStorage.getItem('conspace-tier'); } catch (e) { /* storage blocked */ }
+    // a tier remembered by an earlier version is let go: the detection decides each visit
+    try { localStorage.removeItem('conspace-tier'); } catch (e) { /* storage blocked */ }
     this.forced = forced !== null;
-    if (forced !== null) this.tier = +forced;
-    else if (saved !== null) this.tier = +saved;
-    else this.tier = this.detect();
+    this.tier = forced !== null ? +forced : this.detect();
     this.tier = Math.max(0, Math.min(2, this.tier | 0));
     // FPS governor state
     this._samples = [];
     this._cooldown = 0;
     this.scale = 1;          // render scale, 1 down to 0.6 (govern)
     this.onDowngrade = null;
+    this.wantLow = false;    // LOW is due at the next crossing (govern, applyPending)
   }
 
   detect() {
@@ -40,9 +39,14 @@ export class Quality {
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
       gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
     } catch (e) { /* no webgl — main.js will show an error anyway */ }
-    if (/(intel|iris|uhd|hd graphics)/i.test(gpu) && !/(arc)/i.test(gpu)) return 1;
-    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return 1;
-    return 2;
+    // a two-core machine starts low: shadows and the denser chunks would not keep up
+    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) return 0;
+    // HIGH only for the strong graphics chips. A chunk keeps the density it was
+    // built with, so a laptop that starts high and is stepped down stays slow
+    // until the visit ends: everything else starts at MEDIUM (base Apple M
+    // chips, integrated Intel and AMD, and browsers that hide the name)
+    if (/(nvidia|geforce|rtx|gtx|quadro|radeon (rx|pro)|apple m\d+ (pro|max|ultra)|intel.*arc)/i.test(gpu)) return 2;
+    return 1;
   }
 
   get p() { return TABLE[this.tier]; }
@@ -60,29 +64,53 @@ export class Quality {
   // called each frame with raw delta time; steps tier down under sustained low FPS
   govern(dt) {
     if (dt <= 0 || dt > 2) return; // ignore zero-delta frames and background-tab wakeups
-    this._cooldown -= Math.min(dt, 0.1);
+    // seconds, not frames: at three frames a second a wait counted in frames lasts a minute
+    this._cooldown -= Math.min(dt, 0.5);
     this._samples.push(dt);
-    if (this._samples.length < 120) return;
+    this._sampled = (this._sampled || 0) + dt;
+    if (this._samples.length < 120 && !(this._sampled >= 2 && this._samples.length >= 12)) return;
     // the median frame, so one hitch (a chunk built, a stage changed) is not read as a slow machine
-    const median = this._samples.sort((a, b) => a - b)[60];
-    this._samples.length = 0;
+    const median = this._samples.sort((a, b) => a - b)[this._samples.length >> 1];
+    this._samples.length = 0; this._sampled = 0;
     const target = this.isMobile ? 1 / 24 : 1 / 52; // desktop aims for 60: step down below ~52
     if (median <= target || this._cooldown > 0) return;
-    // a desktop never drops to tier 0: that tier has no lamp shadows and a
-    // denser fog, and the whole corridor would change its light mid-walk.
-    // At the lowest tier allowed it renders fewer pixels instead, which the
-    // television of the post pass hides, down to 0.6 of them
+    // A desktop first renders fewer pixels at MEDIUM, which the television of
+    // the post pass hides, down to 0.6 of them. Still slow there, it goes LOW
+    // (no post pass, a denser fog, fewer things in the chunks built from now
+    // on, all of them at the next crossing): a change of light, but a smooth
+    // walk matters more
     if (this.tier <= (this.isMobile ? 0 : 1)) {
-      if (this.scale <= 0.6) return;
-      this.scale = Math.max(0.6, +(this.scale - 0.15).toFixed(2));
-      this._cooldown = 8;
-      console.warn('[quality] sustained low fps — render scale', this.scale);
+      // one step of fewer pixels; if that was not enough the machine is short
+      // of more than pixels (the processor, most often), and only LOW helps
+      // under 20 frames a second fewer pixels will not be enough: straight to LOW
+      if (this.scale > 0.75 && !(this.tier > 0 && this.scale < 1) && !(this.tier > 0 && median > 1 / 20)) {
+        this.scale = 0.75;
+        this._cooldown = 4;
+        console.warn('[quality] sustained low fps — render scale', this.scale);
+      } else if (this.tier > 0) {
+        this.wantLow = true;
+        this.applyPending();
+        return;
+      } else return;
     } else {
       this.tier--;
       this._cooldown = 12; // don't cascade
       console.warn('[quality] sustained low fps — stepping down to', this.p.name);
     }
     if (this.onDowngrade) this.onDowngrade(this.tier);
+  }
+
+  // A step down that waits for a moment nobody sees (the crossing's black):
+  // true when the tier changed.
+  applyPending() {
+    if (!this.wantLow || this.tier === 0) { this.wantLow = false; return false; }
+    this.wantLow = false;
+    this.tier = 0;                                     // the scale stays: on a big screen full pixels cost Safari more than the post pass did
+    window.__app?.soul?._rebuildScatter?.();          // the chunks around are redressed at LOW's density, nearest first
+    this._cooldown = 12; this._samples.length = 0; this._sampled = 0;
+    console.warn('[quality] still slow — stepping down to', this.p.name);
+    if (this.onDowngrade) this.onDowngrade(this.tier);
+    return true;
   }
 
   persist(allowed) {

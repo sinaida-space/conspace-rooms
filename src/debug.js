@@ -21,6 +21,25 @@ export function openDebug(app) {
     + `tier ${q.tier} (${q.p?.name ?? ''}), post ${q.p?.post ? 'on' : 'off'}`;
   info.style.whiteSpace = 'pre-wrap';
   el.appendChild(info);
+  // live: frames a second, the worst frame of the last two seconds, the tier
+  // now, and what a crossing's black screen is still waiting for
+  const live = document.createElement('div');
+  live.style.cssText = 'white-space:pre-wrap;margin-top:6px;color:#ff9';
+  el.appendChild(live);
+  let n = 0, worst = 0, last = performance.now(), since = last;
+  const tick = now => {
+    const d = now - last; last = now; n++; if (d > worst) worst = d;
+    if (now - since >= 2000) {
+      const s = window.__app?.soul, tn = window.__app?.tunnel;
+      live.textContent = `fps ${(n * 1000 / (now - since)).toFixed(0)}, worst ${worst.toFixed(0)} ms\n`
+        + `tier ${q.tier} (${q.p?.name}), scale ${q.scale}, post ${q.p?.post ? 'on' : 'off'}, code ${q.applyPending ? 'new' : 'OLD'}\n`
+        + `stage ${s?.stage?.stage ?? '-'}, chunks ${s?.chunkStuff?.size ?? '-'}\n`
+        + (tn?.active ? `black: paint ${s?._paint?.length ?? 0}, rebuild ${s?._rebuildQueue?.length ?? 0}, plants ${s?._plantsLoading ? 'loading' : 'ok'}` : 'no crossing');
+      n = 0; worst = 0; since = now;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 
   const toggles = [
     ['CRT: строки и шум', v => { post.dbg.noCrt = !v; }],

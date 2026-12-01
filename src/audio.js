@@ -374,8 +374,9 @@ export class AudioEngine {
   // tunnel's own (seconds).
   crossing(to, { inT = 0.75, hold = 1.6, out = 0.9 } = {}) {
     captions.say('crossing');
+    this._crossOpen = null;
     if (!this.ctx || this.muted) return;
-    const ctx = this.ctx, t = ctx.currentTime + 0.02, open = t + inT + hold;
+    const ctx = this.ctx, t = ctx.currentTime + 0.02;
     if (!this._room) {                                   // a stereo tail of darkening, decaying noise, built once
       const n = Math.ceil(ctx.sampleRate * 3.2), ir = ctx.createBuffer(2, n, ctx.sampleRate);
       for (let ch = 0; ch < 2; ch++) {
@@ -405,26 +406,103 @@ export class AudioEngine {
     };
     breath(t, inT + 0.3, 700, 1700, 0.35);                                   // the inhale
     for (const b0 of [t + inT + 0.25, t + inT + 1.05]) { tone(b0, 90, 0.7, 0.25, 'sine', 40, 0.015); tone(b0 + 0.22, 90, 0.45, 0.25, 'sine', 40, 0.015); }   // lub-dub, twice
-    breath(open, out + 0.6, 1400, 350, 0.3);                                 // the exhale
-    if (to === 2) {
-      // a drop into still water: the bubble's chirp upward and a tick of splash, two smaller ones after
-      const drop = (t0, f, v) => {
-        tone(t0, f, v, 0.09, 'sine', f * 2.6);
-        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
-        const g = ctx.createGain(); env(g, [[t0, 0], [t0 + 0.002, v * 0.25], [t0 + 0.03, 0]]);
-        noise(t0, 0.03).connect(hp); hp.connect(g); g.connect(bus);
-      };
-      drop(open, 980, 0.5); drop(open + 0.42, 980 * 1.35, 0.14); drop(open + 0.71, 980 * 1.1, 0.06);
-    } else {
-      // a singing bowl struck softly: a felt knock, then paired inharmonic partials that beat and fade
-      const f = (to === 1 ? 87.31 : 73.42) * 4;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
-      const kg = ctx.createGain(); env(kg, [[open, 0], [open + 0.004, 0.25], [open + 0.05, 0]]);
-      noise(open, 0.05).connect(lp); lp.connect(kg); kg.connect(bus);
-      for (const [r, v, dec] of [[1, 0.16, 7], [2.76, 0.07, 5], [5.4, 0.035, 3.2], [8.9, 0.015, 2]])
-        for (const det of [-0.6, 0.6]) tone(open, f * r + det * r, v / 2, dec, 'sine', null, 0.02);
+    // The old computer loading the next room while the screen is black: the
+    // hard disk grinding and seeking, and a dial-up modem calling out (dial
+    // tone, the number, the answer tone, the screech of the handshake, then
+    // the hiss of the line), until the black lifts. Everything goes through
+    // one gain that is faded out then; all of it on the audio clock, so a busy
+    // main thread never stutters it.
+    const black = t + inT;
+    const pc = ctx.createGain(); pc.gain.value = 1; pc.connect(bus);
+    if (!this._disk) {                                                       // four seconds of grinding and seeking, built once, looped
+      const n = ctx.sampleRate * 4, b = this._disk = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+      const sr = ctx.sampleRate;
+      // the grind: noise rasped at a wandering 35 to 70 Hz, swelling and fading
+      let ph = 0, rate = 45, lp = 0;
+      for (let i = 0; i < n; i++) {
+        if (i % 2000 === 0) rate += (35 + Math.random() * 35 - rate) * 0.3;
+        ph += rate / sr;
+        const rasp = Math.pow(1 - (ph % 1), 4), swell = 0.5 + 0.5 * Math.sin(i / sr * 2.3 + Math.sin(i / sr * 0.7) * 2);
+        lp += ((Math.random() * 2 - 1) - lp) * 0.35;
+        d[i] = lp * rasp * swell * 0.55;
+      }
+      // the seeks: a few clicks close together, then a pause
+      let i = Math.floor(sr * 0.05);
+      while (i < n) {
+        const burst = 1 + Math.floor(Math.random() * 6);
+        for (let k = 0; k < burst && i < n; k++) {
+          const len = Math.floor(sr * (0.002 + Math.random() * 0.004)), v = 0.5 + Math.random() * 0.5;
+          for (let j = 0; j < len && i + j < n; j++) d[i + j] += (Math.random() * 2 - 1) * v * Math.pow(1 - j / len, 3);
+          i += Math.floor(sr * (0.012 + Math.random() * 0.03));
+        }
+        i += Math.floor(sr * (0.05 + Math.random() * 0.35));
+      }
     }
-    setTimeout(() => bus.disconnect(), (inT + hold + out + 8) * 1000);
+    const disk = ctx.createBufferSource(); disk.buffer = this._disk; disk.loop = true;
+    const dbp = ctx.createBiquadFilter(); dbp.type = 'bandpass'; dbp.frequency.value = 1800; dbp.Q.value = 0.7;
+    const dg = ctx.createGain(); env(dg, [[black, 0], [black + 0.15, 0.3]]);
+    disk.connect(dbp); dbp.connect(dg); dg.connect(pc);
+    disk.start(black);
+    // the modem, quieter than the disk: its tones are piercing
+    const mg = ctx.createGain(); mg.gain.value = 0.05; mg.connect(pc);
+    const beep = (t0, dur, freqs, type = 'sine', v = 1) => {
+      const g = ctx.createGain(); env(g, [[t0, 0], [t0 + 0.005, v], [t0 + dur - 0.01, v], [t0 + dur, 0]]); g.connect(mg);
+      for (const f of freqs) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + dur + 0.02); }
+    };
+    let m = black + 0.1;
+    beep(m, 0.45, [350, 440]); m += 0.5;                                     // the dial tone
+    const KEYS = [[697, 1209], [770, 1336], [852, 1477], [697, 1336], [941, 1336], [770, 1209], [852, 1336]];
+    for (const k of KEYS) { beep(m, 0.07, k); m += 0.1; }                   // the number
+    m += 0.25;
+    beep(m, 0.9, [2100], 'sine', 0.8); m += 0.95;                            // the answer tone
+    // the handshake: tones leaping between pairs, a buzz under them, hiss on top
+    for (let k = 0; k < 26; k++) {
+      const f = [1200, 2200, 980, 1180, 1650, 1850, 2400][Math.floor(Math.random() * 7)];
+      beep(m, 0.06, [f, f * 1.01], k % 3 ? 'square' : 'sawtooth', 0.35); m += 0.06;
+    }
+    const hiss = ctx.createBufferSource(); hiss.buffer = this._breath; hiss.loop = true; hiss.start(m - 1.4);
+    const hhp = ctx.createBiquadFilter(); hhp.type = 'bandpass'; hhp.frequency.value = 1800; hhp.Q.value = 0.5;
+    const hg = ctx.createGain(); env(hg, [[m - 1.4, 0], [m - 1.2, 0.8], [m, 0.35]]);
+    hiss.connect(hhp); hhp.connect(hg); hg.connect(mg);
+    const stopDisk = at => {
+      pc.gain.cancelScheduledValues(at); pc.gain.setValueAtTime(1, at); pc.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+      disk.stop(at + 0.4); hiss.stop(at + 0.4);
+      setTimeout(() => pc.disconnect(), Math.max(0, (at - ctx.currentTime + 0.5) * 1000));
+    };
+
+    // the exhale and the new place's answer wait for the black to lift
+    // (crossingOpen), however long a slow computer keeps it
+    const opening = open => {
+      breath(open, out + 0.6, 1400, 350, 0.3);                                 // the exhale
+      if (to === 2) {
+        // a drop into still water: the bubble's chirp upward and a tick of splash, two smaller ones after
+        const drop = (t0, f, v) => {
+          tone(t0, f, v, 0.09, 'sine', f * 2.6);
+          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+          const g = ctx.createGain(); env(g, [[t0, 0], [t0 + 0.002, v * 0.25], [t0 + 0.03, 0]]);
+          noise(t0, 0.03).connect(hp); hp.connect(g); g.connect(bus);
+        };
+        drop(open, 980, 0.5); drop(open + 0.42, 980 * 1.35, 0.14); drop(open + 0.71, 980 * 1.1, 0.06);
+      } else {
+        // a singing bowl struck softly: a felt knock, then paired inharmonic partials that beat and fade
+        const f = (to === 1 ? 87.31 : 73.42) * 4;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
+        const kg = ctx.createGain(); env(kg, [[open, 0], [open + 0.004, 0.25], [open + 0.05, 0]]);
+        noise(open, 0.05).connect(lp); lp.connect(kg); kg.connect(bus);
+        for (const [r, v, dec] of [[1, 0.16, 7], [2.76, 0.07, 5], [5.4, 0.035, 3.2], [8.9, 0.015, 2]])
+          for (const det of [-0.6, 0.6]) tone(open, f * r + det * r, v / 2, dec, 'sine', null, 0.02);
+      }
+      setTimeout(() => bus.disconnect(), (out + 8) * 1000);
+    };
+    let opened = false;
+    this._crossOpen = () => { opened = true; const at = ctx.currentTime + 0.02; stopDisk(at); opening(at); };
+    setTimeout(() => { if (!opened) { opened = true; stopDisk(ctx.currentTime); } }, 20000);   // never past the longest black
+    setTimeout(() => bus.disconnect(), 40000);             // the longest black and the answer's ring, whatever happens
+  }
+  // the black of a crossing lifts: the exhale, and the new place answers
+  crossingOpen() {
+    const f = this._crossOpen; this._crossOpen = null;
+    f?.();
   }
 
   // ── voices of the works ──────────────────────────────────────────────────
