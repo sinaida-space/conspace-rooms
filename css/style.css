@@ -902,3 +902,11 @@ body.walking input, body.walking textarea, body.walking [contenteditable] { -web
 @keyframes pb-flicker { 0% { opacity: 0; } 15% { opacity: 1; } 30% { opacity: 0.2; } 45% { opacity: 1; } 60% { opacity: 0.5; } 75%, 100% { opacity: 1; } }
 @keyframes pb-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #portal-boot.on .pb-line, #portal-boot.on .pb-ask, #portal-boot .pb-ask i { animation: none; } }
+
+/* loop mode (exhibit.js): the walk goes dark before it starts over */
+body.exhibit-leaving::after {
+  content: ''; position: fixed; inset: 0; z-index: 10000; background: #000; pointer-events: none;
+  animation: exhibit-dark 1s ease forwards;
+}
+@keyframes exhibit-dark { from { opacity: 0; } to { opacity: 1; } }
+body.exhibit #pad, body.exhibit #control-hud { display: none !important; }

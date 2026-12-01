@@ -1393,7 +1393,7 @@ export class SoulPath {
     const onTap = e => { if (!e.target.closest?.('button, #pad, #hud-toolbar, a')) close(); };
     setTimeout(() => { if (el.isConnected) addEventListener('pointerdown', onTap, true); }, 400);   // not the tap that set it off
     const fade = () => { if (el.isConnected && el.classList.contains('visible')) close(); };
-    let timer = keep ? 0 : setTimeout(fade, 11000);
+    let timer = keep ? 0 : setTimeout(fade, this._sayMs || 11000);
     // a question can be kept: standing still while it is on screen (update)
     this._onScreen = this.asked.includes(text) && !this.kept.includes(text)
       ? { text, el, still: 0, keep: () => { clearTimeout(timer); if (!keep) timer = setTimeout(fade, KEEP_LINGER * 1000); } }
@@ -2994,39 +2994,95 @@ export class SoulPath {
   }
   _tickSouls(list, dt, time, speed, ask) {
     const P = this.player;
+    // an idle loop (exhibit.js): one soul at a time comes up to the still view,
+    // holds its question for a few seconds and flies on
+    const ex = window.__app?.exhibit, idle = !!ex?.idle && !this.finale && !P.locked;
+    let caller = list.find(r => r.holding) || null;
+    if (idle && !caller && time - this._soulAt >= ex.soulGap + ex.sayMs / 1000) {
+      let best = Infinity;
+      for (const r of list) {
+        if (r.gone) continue;
+        const d = Math.hypot(P.pos.x - r.pos.x, P.pos.y - r.pos.z);
+        if (d < best) { best = d; caller = r; }
+      }
+    }
     for (const r of list) {
       r.sprite.visible = true;
       if (r.gone) {
-        r.sprite.material.opacity = Math.max(0, r.sprite.material.opacity - dt);
+        if (r.flyOff) {                                  // flies on: away and up, fading as it goes
+          r.pos.addScaledVector(r.flyOff, dt);
+          r.sprite.position.copy(r.pos);
+          r.sprite.material.opacity = Math.max(0, r.sprite.material.opacity - dt * 0.45);
+          if (r.sprite.material.opacity === 0) r.flyOff = null;
+        } else r.sprite.material.opacity = Math.max(0, r.sprite.material.opacity - dt);
         r.tail.forEach(t => { t.visible = false; });
-        if (time > r.back) this._spawnRoamer(r);
+        if (time > r.back) { r.flyOff = null; this._spawnRoamer(r); }
         continue;
       }
       const toP = new THREE.Vector3(P.pos.x - r.pos.x, 0, P.pos.y - r.pos.z), dP = toP.length();
-      if (dP > 26) { this._spawnRoamer(r); continue; }   // left behind: come back nearer
+      if (r.holding) {                                   // its question is up: it stays by the view, breathing
+        if (!idle || time > r.holding) {
+          r.holding = 0; r.gone = true; r.back = time + 12;
+          const a = Math.atan2(-toP.z, -toP.x) + (Math.random() - 0.5) * 1.2;
+          r.flyOff = new THREE.Vector3(Math.cos(a) * 1.6, 0.7, Math.sin(a) * 1.6);
+          continue;
+        }
+      } else if (dP > 26) { this._spawnRoamer(r); continue; }   // left behind: come back nearer
       // wander toward a new aim now and then; a still visitor draws it in
       if (r.pos.distanceTo(r.aim) < 0.3 || Math.random() < dt * 0.1) {
         const nx = r.pos.x + (Math.random() - 0.5) * 6, nz = r.pos.z + (Math.random() - 0.5) * 6;
         if (!solidAtGlobal(cellOf(nx), cellOf(nz))) r.aim.set(nx, 1.3 + Math.random() * 0.5, nz);
       }
-      const drawn = speed < 0.1 && dP < 7;
-      const goal = drawn ? new THREE.Vector3(P.pos.x - toP.x / dP * SOUL_STOP, 1.5, P.pos.y - toP.z / dP * SOUL_STOP) : r.aim;
+      const called = idle && r === caller;
+      r.callSince = called ? (r.callSince || time) : 0;
+      const drawn = called || (speed < 0.1 && dP < 7);
+      const goal = called && this._frontClear() ? new THREE.Vector3(P.pos.x - Math.sin(P.yaw) * 2.2, 1.95, P.pos.y - Math.cos(P.yaw) * 2.2)   // in front of the view, above its question
+        : drawn ? new THREE.Vector3(P.pos.x - toP.x / dP * SOUL_STOP, 1.5, P.pos.y - toP.z / dP * SOUL_STOP) : r.aim;
       const step = goal.clone().sub(r.pos);
       const len = step.length();
       if (len > 1e-3) {
-        step.multiplyScalar(Math.min(len, dt * (drawn ? 0.9 : 0.35)) / len);
+        step.multiplyScalar(Math.min(len, dt * (called ? 1.4 : drawn ? 0.9 : 0.35)) / len);
         const nx = r.pos.x + step.x, nz = r.pos.z + step.z;
-        if (!solidAtGlobal(cellOf(nx), cellOf(nz))) r.pos.add(step); else r.aim.copy(r.pos); // never through walls
+        if (!solidAtGlobal(cellOf(nx), cellOf(nz))) r.pos.add(step);
+        else if (called) this._spawnNear(r);              // a wall between: it comes round from the open side
+        else r.aim.copy(r.pos); // never through walls
       }
       r.sprite.material.opacity = Math.min(r.peak, r.sprite.material.opacity + dt * 0.5);
       r.sprite.position.set(r.pos.x, r.pos.y + Math.sin(time * 0.9 + r.seed) * 0.1, r.pos.z);
       const s2 = 0.32 + 0.05 * Math.sin(time * 3 + r.seed); r.sprite.scale.set(s2, s2, 1);
       let lead = r.sprite.position;
       for (const t of r.tail) { t.visible = true; t.position.lerp(lead, Math.min(1, dt * 4)); lead = t.position; }
-      if (dP < 1.1 && this._soulReady(time)) {
+      if (called && !r.holding && (len < 0.3 || time - r.callSince > 15)) {   // arrived, or held up too long by the walls
+        r.holding = time + ex.sayMs / 1000;
+        this._sayMs = ex.sayMs;
+        ask(r);
+        this._sayMs = 0;
+      } else if (!idle && !r.holding && dP < 1.1 && this._soulReady(time)) {
         r.gone = true; r.back = time + 12;
         ask(r);
       }
+    }
+  }
+  _frontClear() {
+    const P = this.player;
+    for (let k = 0.5; k <= 2; k += 0.5) if (solidAtGlobal(cellOf(P.pos.x - Math.sin(P.yaw) * k), cellOf(P.pos.y - Math.cos(P.yaw) * k))) return false;
+    return true;
+  }
+  // an idle call that meets a wall: the soul appears again a few metres off
+  // in the open, in the view's line, and comes on from there
+  _spawnNear(r) {
+    const P = this.player;
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    for (let d = 5; d >= 2; d -= 0.5) {
+      const x = P.pos.x + fx * d, z = P.pos.y + fz * d;
+      if (solidAtGlobal(cellOf(x), cellOf(z))) continue;
+      let clear = true;
+      for (let k = 0.5; k < d; k += 0.5) if (solidAtGlobal(cellOf(P.pos.x + fx * k), cellOf(P.pos.y + fz * k))) { clear = false; break; }
+      if (!clear) continue;
+      r.pos.set(x, 1.5, z); r.aim.copy(r.pos);
+      r.sprite.material.opacity = 0;
+      r.tail.forEach(t => t.position.copy(r.pos));
+      return;
     }
   }
 
@@ -3826,7 +3882,7 @@ export class SoulPath {
     // a question on screen, the visitor standing still: it is kept for the card,
     // and it warms and stays a while longer to say so
     const q = this._onScreen;
-    if (q) {
+    if (q && !window.__app?.exhibit?.idle) {           // an idle loop keeps nothing: nobody chose it (exhibit.js)
       const up = q.el.classList.contains('visible');    // set a frame after it is typed, taken off as it fades
       if (!q.el.isConnected || (q.up && !up)) this._onScreen = null;
       else if ((q.up = up) && (q.still = P.vel.length() < 0.15 ? q.still + dt : 0) >= KEEP_STILL) {
