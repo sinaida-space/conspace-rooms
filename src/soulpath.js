@@ -104,7 +104,7 @@ const MEMORY_MAX = 240;         // seconds in grandmother's zone: the room count
 const LIGHT_MAX = 360;          // seconds in the light: the ending plays; works not found stay unseen
 const WALK_MAX = 810;           // seconds from the first step: the ending plays wherever the walk is, so a visit stays under 15 minutes
 const FIND_NEAR = 3.0;           // metres: passing this close, looking its way, a thing counts as found
-const KEEP_STILL = 3, KEEP_LINGER = 9, KEEP_FALLBACK = 3;   // a question kept: seconds still, seconds it stays after; none kept: the last three asked
+const KEEP_STILL = 2, KEEP_LINGER = 9, KEEP_FALLBACK = 3;   // a question kept: seconds still, seconds it stays after; none kept: the last three asked
 const ROOM_STILL = 6;            // seconds standing still in grandmother's room before the clock strikes for you
 const TOUR_SPEED = 4.5;          // m/s: the testers' tour (PPPPP), a brisk run
 const WAY_COL = [null, new THREE.Color(1, 0.16, 0.10), new THREE.Color(1, 0.9, 0.8)];   // the light a portal opens onto: the red rooms, the light
@@ -1064,7 +1064,7 @@ export class SoulPath {
   // just dressed a chunk; the chunk is still far off in the fog by then.
   _stepPaint() {
     if (this._dressed) { this._dressed = false; return; }
-    const until = performance.now() + (window.__app?.tunnel?.thick ? 12 : 4);   // the crossing's fog stands thickest: paint more
+    const tn = window.__app?.tunnel, until = performance.now() + (tn?.covering ? 40 : tn?.thick ? 12 : 4);   // under the crossing's black: paint most of the frame
     while (this._paint.length && performance.now() < until) this._paint.shift()();
   }
 
@@ -1084,12 +1084,18 @@ export class SoulPath {
     const on = this.stage.stage === 1, paint = mesh.userData.paint;
     if (!on || !paint) { mesh.visible = on; return; }
     mesh.userData.paint = null;
-    if (!this._deferPaint) { paint(); mesh.visible = true; return; }
+    // a woven carpet's picture loads from a file: shown once it is there
+    const wear = () => {
+      const p = paint();
+      if (!p?.then) { mesh.visible = this.stage.stage === 1; return; }
+      mesh.visible = false;
+      p.then(() => { if (mesh.parent && !mesh.parent.userData.gone) mesh.visible = this.stage.stage === 1; });
+    };
+    if (!this._deferPaint) { wear(); return; }
     mesh.visible = false;
     this._paint.push(() => {
       if (!mesh.parent || mesh.parent.userData.gone) return;
-      paint();
-      mesh.visible = this.stage.stage === 1;
+      wear();
     });
   }
 
@@ -1369,8 +1375,13 @@ export class SoulPath {
     if (label) el.querySelector('.sq-label').textContent = label; else el.querySelector('.sq-label').remove();
     document.body.appendChild(el);
     const tEl = el.querySelector('.sq-text');
-    let i = 0;
-    const type = setInterval(() => { tEl.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(type); }, 45);
+    // letters by the clock, not by ticks: a busy computer skips ahead instead of crawling
+    const t0 = performance.now();
+    const type = setInterval(() => {
+      const i = Math.min(text.length, Math.floor((performance.now() - t0) / 45) + 1);
+      tEl.textContent = text.slice(0, i);
+      if (i >= text.length) clearInterval(type);
+    }, 45);
     requestAnimationFrame(() => el.classList.add('visible'));
     // a tap anywhere but the controls puts it away; otherwise it fades on its own
     const close = () => {
@@ -1565,11 +1576,20 @@ export class SoulPath {
     this._crossing = true;
     if (this.artworks.inspecting) this.artworks._closeInspect();
     this.post?.burst(0.5);
+    const wasLocked = P.locked;
+    P.locked = true;                                      // the screen is black: nobody walks blind
     tunnel.start(this.stage.stage, target, () => {
-      this.stage.go(target);                              // the colours blend over 2.5 s while the fog thins: the new place shows through
+      this.quality.applyPending?.();                      // a slow machine goes LOW here, where the change of light is not seen
+      this.stage.go(target);
+      this.stage.t = 1;                                   // no blend to watch: the new stage stands whole when the black lifts
     }, () => {
       this._crossing = false;
+      if (!wasLocked && !this._carded) P.locked = false;
       this._prevPos = { x: P.pos.x, z: P.pos.y };
+    }, {
+      // the black lifts once the new stage is built: canvases painted, chunks redressed, the light's plants loaded
+      ready: () => this.stage.stage === target && !this._paint.length && !this._rebuildNear() && !this._plantsLoading,
+      onOpen: () => this.audio?.crossingOpen?.(),
     });
   }
 
@@ -2590,7 +2610,21 @@ export class SoulPath {
     this._rebuildQueue = [...this.chunkStuff.keys()].sort((a, b) => far(a) - far(b));
     this._stepRebuild();
   }
+  // a chunk still to be redressed within sight: the crossing's black waits
+  // only for these, the far ones follow a chunk a frame once it has lifted
+  _rebuildNear() {
+    const P = this.player.pos, span = CHUNK * CELL;
+    return (this._rebuildQueue || []).some(key => { const [cx, cz] = key.split(':').map(Number); return Math.hypot((cx + 0.5) * span - P.x, (cz + 0.5) * span - P.y) < span * 1.6; });
+  }
   _stepRebuild() {
+    // under the crossing's black nothing is drawn: as many chunks as fit in 30 ms
+    if (window.__app?.tunnel?.covering && !this._rebuildBurst) {
+      this._rebuildBurst = true;
+      const until = performance.now() + 30;
+      while (this._rebuildQueue?.length && performance.now() < until) this._stepRebuild();
+      this._rebuildBurst = false;
+      return;
+    }
     const key = this._rebuildQueue?.shift();
     if (key === undefined) return;
     const st = this.chunkStuff.get(key);
@@ -2653,17 +2687,18 @@ export class SoulPath {
       tv.tex.needsUpdate = true;
       return true;
     }
-    // snow: redraw every other frame, grey-white dots on black, a rolling bar
-    if ((tv.frame++ & 1) === 0) {
-      if (!tv.img) tv.img = g.createImageData(W, H);
-      const d = tv.img.data, bar = (performance.now() / 12) % H;
-      for (let i = 0; i < W * H; i++) {
-        const y = (i / W) | 0;
-        let v = Math.random() < 0.5 ? Math.random() * 90 : 120 + Math.random() * 135;
-        if (Math.abs(y - bar) < 8) v *= 1.25;
-        d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
-      }
-      g.putImageData(tv.img, 0, 0);
+    // snow: grey-white dots on black and a rolling bar. Six frames of dots
+    // are made once and dealt at random, a new one every third frame: the
+    // static looks the same and costs a copy, not a pass over every pixel
+    if ((tv.frame++ % 3) === 0) {
+      if (!tv.snow) tv.snow = Array.from({ length: 6 }, () => {
+        const img = g.createImageData(W, H), d = img.data;
+        for (let i = 0; i < W * H; i++) { const v = Math.random() < 0.5 ? Math.random() * 90 : 120 + Math.random() * 135; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+        return img;
+      });
+      g.putImageData(tv.snow[(Math.random() * tv.snow.length) | 0], 0, 0);
+      g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      g.fillRect(0, ((now / 12) % H) - 8, W, 16);
       tv.tex.needsUpdate = true;
     }
     return false;
@@ -3189,7 +3224,7 @@ export class SoulPath {
     if (!target) { g.mesh.count = 0; return; }
     const tx = cellOf(target.x - 0.01), tz = cellOf(target.z - 0.01);
     const path = this._route((i, j) => (Math.abs(i - tx) <= 1 && Math.abs(j - tz) <= 1 ? Infinity : -Math.hypot(i - tx, j - tz)),
-      cellOf(this.player.pos.x), cellOf(this.player.pos.y), 40000);
+      cellOf(this.player.pos.x), cellOf(this.player.pos.y), 40000, this._blockedEdges());
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     let n = 0;
     for (let k = 1; k < path.length - 1 && n < 80; k += 2) {
@@ -3213,7 +3248,37 @@ export class SoulPath {
 
 
   // ── route for the red scratches: breadth-first over open cells ─────────
-  _route(goalFn, fromGi, fromGj, maxNodes = 7000) {
+  // Steps between neighbouring cells that the walk cannot take although the
+  // grid is open there: door frames, the ward's partitions and beds, toys,
+  // furniture (the same obstacles as the walk's collision, soulpath wrap of
+  // wallSegmentsNear). Keyed 'i,j>ni,nj' both ways.
+  _blockedEdges() {
+    const segs = [];
+    for (const st of this.chunkStuff.values()) {
+      if (this.stage.stage === 0) for (const d of st.doors) { segs.push(...d.walls); if (!d.open) segs.push(d.seg); }   // doors are fear's alone
+      const boxes = (st.props?.boxes || [])
+        .concat(this.stage.stage === 0 ? (st.ward?.plan.boxes || []).concat(st.beds?.plan.boxes || []) : [])
+        .concat(this.stage.stage === 1 ? (st.toyBoxes || []) : []);
+      for (const b of boxes) segs.push(...b.segs);
+    }
+    const cross = (px, pz, qx, qz, a, b) => {
+      const d = (qx - px) * (b.z - a.z) - (qz - pz) * (b.x - a.x);
+      if (Math.abs(d) < 1e-9) return false;
+      const t = ((a.x - px) * (b.z - a.z) - (a.z - pz) * (b.x - a.x)) / d, u = ((a.x - px) * (qz - pz) - (a.z - pz) * (qx - px)) / d;
+      return t > 0 && t < 1 && u >= 0 && u <= 1;
+    };
+    const out = new Set();
+    for (const sg of segs) {
+      const i0 = cellOf(Math.min(sg.a.x, sg.b.x)) - 1, i1 = cellOf(Math.max(sg.a.x, sg.b.x)) + 1;
+      const j0 = cellOf(Math.min(sg.a.z, sg.b.z)) - 1, j1 = cellOf(Math.max(sg.a.z, sg.b.z)) + 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const [ni, nj] of [[i + 1, j], [i, j + 1]]) {
+        if (cross(centreOf(i), centreOf(j), centreOf(ni), centreOf(nj), sg.a, sg.b)) { out.add(i + ',' + j + '>' + ni + ',' + nj); out.add(ni + ',' + nj + '>' + i + ',' + j); }
+      }
+    }
+    return out;
+  }
+
+  _route(goalFn, fromGi, fromGj, maxNodes = 7000, blocked = null) {
     const key = (i, j) => i + ',' + j;
     const prev = new Map([[key(fromGi, fromGj), null]]);
     const q = [[fromGi, fromGj]];
@@ -3227,6 +3292,7 @@ export class SoulPath {
         const ni = i + di, nj = j + dj, k = key(ni, nj);
         if (prev.has(k) || solidAtGlobal(ni, nj)) continue;
         if (this._doorBlocks(i, j, ni, nj)) continue;
+        if (blocked?.has(i + ',' + j + '>' + k)) continue;
         prev.set(k, [i, j]);
         q.push([ni, nj]);
       }
@@ -3813,7 +3879,9 @@ export class SoulPath {
       // the light's ten plants, built and compiled now, under the tunnel, not in the frame a chunk first wants one
       if (this.stage.stage === 2 && !this._plantsWarm) {
         this._plantsWarm = true;
-        warmPlants(LIGHT_PLANTS.flatMap(n => ['accept-corner:' + n, 'accept-middle:' + n]), this.atmo).then(gs => gs.forEach(g => this._warm(g))).catch(() => {});
+        this._plantsLoading = true;                    // the crossing's black waits for them (_cross ready)
+        warmPlants(LIGHT_PLANTS.flatMap(n => ['accept-corner:' + n, 'accept-middle:' + n]), this.atmo).then(gs => gs.forEach(g => this._warm(g))).catch(() => {})
+          .finally(() => { this._plantsLoading = false; });
       }
       this._rebuildScatter();
       for (const st of this.chunkStuff.values()) if (st.ward) st.ward.group.visible = this.stage.stage === 0;

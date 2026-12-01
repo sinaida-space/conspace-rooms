@@ -222,6 +222,8 @@ const STRINGS = {
     cardHeading: 'What the souls asked you',
     cardEmpty: 'The souls asked nothing this time.',
     cardBoot: 'C:\\CONSPACE\\SOULS> type asked.txt',
+    // the crossing's black screen (tunnel.js), by the stage entered: closing the one left, opening the next
+    portalBoot: [[], ['C:\\CONSPACE>CLOSING FEAR.SYS…', 'C:\\CONSPACE>OPENING MEMORY.DAT'], ['C:\\CONSPACE>SAVING MEMORY.DAT…', 'C:\\CONSPACE>OPENING LIGHT.EXE']],
     cardSave: 'Save',
     cardHome: 'Home',
     cardFinish: 'Finish',
@@ -665,6 +667,7 @@ const STRINGS = {
     cardHeading: 'О~чём тебя спросили души',
     cardEmpty: 'На~этот раз души ни~о~чём не~спросили.',
     cardBoot: 'C:\\CONSPACE\\SOULS> type asked.txt',
+    portalBoot: [[], ['C:\\CONSPACE>ЗАКРЫВАЮ FEAR.SYS…', 'C:\\CONSPACE>ОТКРЫВАЮ MEMORY.DAT'], ['C:\\CONSPACE>СОХРАНЯЮ MEMORY.DAT…', 'C:\\CONSPACE>ОТКРЫВАЮ LIGHT.EXE']],
     cardSave: 'Сохранить',
     cardHome: 'На~главную',
     cardFinish: 'Завершить',
