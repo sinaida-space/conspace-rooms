@@ -3224,7 +3224,7 @@ export class SoulPath {
     if (!target) { g.mesh.count = 0; return; }
     const tx = cellOf(target.x - 0.01), tz = cellOf(target.z - 0.01);
     const path = this._route((i, j) => (Math.abs(i - tx) <= 1 && Math.abs(j - tz) <= 1 ? Infinity : -Math.hypot(i - tx, j - tz)),
-      cellOf(this.player.pos.x), cellOf(this.player.pos.y), 40000);
+      cellOf(this.player.pos.x), cellOf(this.player.pos.y), 40000, this._blockedEdges());
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     let n = 0;
     for (let k = 1; k < path.length - 1 && n < 80; k += 2) {
@@ -3248,7 +3248,37 @@ export class SoulPath {
 
 
   // ── route for the red scratches: breadth-first over open cells ─────────
-  _route(goalFn, fromGi, fromGj, maxNodes = 7000) {
+  // Steps between neighbouring cells that the walk cannot take although the
+  // grid is open there: door frames, the ward's partitions and beds, toys,
+  // furniture (the same obstacles as the walk's collision, soulpath wrap of
+  // wallSegmentsNear). Keyed 'i,j>ni,nj' both ways.
+  _blockedEdges() {
+    const segs = [];
+    for (const st of this.chunkStuff.values()) {
+      if (this.stage.stage === 0) for (const d of st.doors) { segs.push(...d.walls); if (!d.open) segs.push(d.seg); }   // doors are fear's alone
+      const boxes = (st.props?.boxes || [])
+        .concat(this.stage.stage === 0 ? (st.ward?.plan.boxes || []).concat(st.beds?.plan.boxes || []) : [])
+        .concat(this.stage.stage === 1 ? (st.toyBoxes || []) : []);
+      for (const b of boxes) segs.push(...b.segs);
+    }
+    const cross = (px, pz, qx, qz, a, b) => {
+      const d = (qx - px) * (b.z - a.z) - (qz - pz) * (b.x - a.x);
+      if (Math.abs(d) < 1e-9) return false;
+      const t = ((a.x - px) * (b.z - a.z) - (a.z - pz) * (b.x - a.x)) / d, u = ((a.x - px) * (qz - pz) - (a.z - pz) * (qx - px)) / d;
+      return t > 0 && t < 1 && u >= 0 && u <= 1;
+    };
+    const out = new Set();
+    for (const sg of segs) {
+      const i0 = cellOf(Math.min(sg.a.x, sg.b.x)) - 1, i1 = cellOf(Math.max(sg.a.x, sg.b.x)) + 1;
+      const j0 = cellOf(Math.min(sg.a.z, sg.b.z)) - 1, j1 = cellOf(Math.max(sg.a.z, sg.b.z)) + 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const [ni, nj] of [[i + 1, j], [i, j + 1]]) {
+        if (cross(centreOf(i), centreOf(j), centreOf(ni), centreOf(nj), sg.a, sg.b)) { out.add(i + ',' + j + '>' + ni + ',' + nj); out.add(ni + ',' + nj + '>' + i + ',' + j); }
+      }
+    }
+    return out;
+  }
+
+  _route(goalFn, fromGi, fromGj, maxNodes = 7000, blocked = null) {
     const key = (i, j) => i + ',' + j;
     const prev = new Map([[key(fromGi, fromGj), null]]);
     const q = [[fromGi, fromGj]];
@@ -3262,6 +3292,7 @@ export class SoulPath {
         const ni = i + di, nj = j + dj, k = key(ni, nj);
         if (prev.has(k) || solidAtGlobal(ni, nj)) continue;
         if (this._doorBlocks(i, j, ni, nj)) continue;
+        if (blocked?.has(i + ',' + j + '>' + k)) continue;
         prev.set(k, [i, j]);
         q.push([ni, nj]);
       }
