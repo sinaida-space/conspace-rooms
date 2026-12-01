@@ -113,10 +113,6 @@ export class Quality {
     return true;
   }
 
-  persist(allowed) {
-    if (!allowed) return;
-    try { localStorage.setItem('conspace-tier', String(this.tier)); } catch (e) {}
-  }
 }
 
 // Je suis le spectre d'une rose que tu portais hier au bal.
