@@ -5,7 +5,7 @@
 //
 //   node tools/csp.mjs --write
 //
-// and vercel.json takes the new policy; tests/csp.test.mjs fails until then.
+// and _headers takes the new policy; tests/csp.test.mjs fails until then.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -45,15 +45,22 @@ export function buildCsp() {
 }
 
 export function readCsp() {
-  const config = JSON.parse(readFileSync(ROOT + 'vercel.json', 'utf8'));
-  return config.headers.find(h => h.source === '/(.*)')?.headers.find(h => h.key === 'Content-Security-Policy')?.value;
+  const raw = readFileSync(ROOT + '_headers', 'utf8');
+  const match = raw.match(/^\/\*\r?\n(?:[ \t]+[^\r\n]+\r?\n)*?[ \t]+Content-Security-Policy:[ \t]*([^\r\n]+)/m);
+  return match?.[1]?.trim();
 }
 
 if (process.argv.includes('--write')) {
-  const path = ROOT + 'vercel.json', raw = readFileSync(path, 'utf8'), config = JSON.parse(raw);
-  config.headers.find(h => h.source === '/(.*)').headers.find(h => h.key === 'Content-Security-Policy').value = buildCsp();
-  writeFileSync(path, JSON.stringify(config, null, 2) + (raw.endsWith('\n') ? '\n' : ''));
-  console.log('vercel.json: Content-Security-Policy updated');
+  const path = ROOT + '_headers', raw = readFileSync(path, 'utf8');
+  const next = raw.replace(
+    /^([ \t]+Content-Security-Policy:[ \t]*)[^\r\n]+/m,
+    `$1${buildCsp()}`,
+  );
+  if (next === raw && readCsp() !== buildCsp()) {
+    throw new Error('_headers: Content-Security-Policy line not found');
+  }
+  writeFileSync(path, next);
+  console.log('_headers: Content-Security-Policy updated');
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(buildCsp());
 }

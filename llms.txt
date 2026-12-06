@@ -10,12 +10,12 @@ CONSPACE ROOMS is an artwork, 16+. It holds fear, loss and the memory of love
 
 ## Pages
 
-- [Overview in Markdown](https://conspace-rooms.vercel.app/index.md): the same page for agents; also served for Accept: text/markdown
+- [Overview in Markdown](https://conspace.sinaida.eu/index.md): the same page for agents; also served for Accept: text/markdown
 
-- [The piece](https://conspace-rooms.vercel.app/): language choice, then the welcome screen and the walk
-- [Specs](https://conspace-rooms.vercel.app/tech.html): requirements, how it is made, licenses, gallery mode (offline build for venues)
-- [Gallery rider](https://conspace-rooms.vercel.app/rider.html): technical rider for galleries showing the installation
-- [Privacy](https://conspace-rooms.vercel.app/privacy.html)
+- [The piece](https://conspace.sinaida.eu/): language choice, then the welcome screen and the walk
+- [Specs](https://conspace.sinaida.eu/tech.html): requirements, how it is made, licenses, gallery mode (offline build for venues)
+- [Gallery rider](https://conspace.sinaida.eu/rider.html): technical rider for galleries showing the installation
+- [Privacy](https://conspace.sinaida.eu/privacy.html)
 - [Source code](https://github.com/sinaida-space/conspace-rooms)
 
 ## Usage

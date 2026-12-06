@@ -8,7 +8,7 @@
   try { localStorage.removeItem('mirror'); } catch (e) {}
   var gh = location.hostname.endsWith('github.io');
   if (gh) {
-    location.replace('https://conspace-rooms.vercel.app' +
+    location.replace('https://conspace.sinaida.eu' +
       location.pathname.replace(/^\/conspace-rooms/, '') + location.search + location.hash);
   }
   // written from here, after <base>, so the preload scanner never fetches them from the wrong folder

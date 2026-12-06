@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCsp, readCsp, inlineScriptHashes } from '../tools/csp.mjs';
 
-test('the policy in vercel.json allows exactly the inline scripts the pages carry', () => {
+test('the policy in _headers allows exactly the inline scripts the pages carry', () => {
   assert.equal(readCsp(), buildCsp(), 'an inline script changed: run `node tools/csp.mjs --write`');
 });
 

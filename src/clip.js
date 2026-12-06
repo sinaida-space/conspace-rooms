@@ -53,7 +53,7 @@ export function createClip({ source, audio, getCount, total, strings }) {
     g.fillText(`${strings.roses} ${getCount()}/${total}`, W / 2, H - 132);
     g.fillStyle = '#e8f5ea';
     g.font = '26px "Departure Mono", monospace';
-    g.fillText('conspace-rooms.vercel.app', W / 2, H - 82);
+    g.fillText('conspace.sinaida.eu', W / 2, H - 82);
     g.font = '18px "Departure Mono", monospace';
     g.fillStyle = 'rgba(232,245,234,0.6)';
     g.fillText('an artwork · 16+', W / 2, H - 46);
@@ -110,7 +110,7 @@ export function createClip({ source, audio, getCount, total, strings }) {
       badge?.remove(); badge = null;
       const touch = matchMedia('(pointer: coarse)').matches;
       if (touch && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'CONSPACE ROOMS', text: 'conspace-rooms.vercel.app' }); return; }
+        try { await navigator.share({ files: [file], title: 'CONSPACE ROOMS', text: 'conspace.sinaida.eu' }); return; }
         catch (e) { if (e.name === 'AbortError') return; }
       }
       const url = URL.createObjectURL(blob);

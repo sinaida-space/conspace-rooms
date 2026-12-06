@@ -2,7 +2,7 @@
 
 CONSPACE ROOMS is an interactive web installation created by Sinaida Krivchenko ([sinaida.eu](https://sinaida.eu)), a new media artist, who came up with the idea and designed the experience. It presents SOULS, a series of artworks by UVALISS, the artist Alisa Feer ([uvaliss.ru](https://uvaliss.ru/)).
 
-Live: <https://conspace-rooms.vercel.app/> (Russian and English)
+Live: <https://conspace.sinaida.eu/> (Russian and English)
 
 ## Content note
 
@@ -20,7 +20,7 @@ Portals move the visitor from one stage to the next. Every visit builds a new la
 
 ## How to experience it
 
-Open the site in a recent browser with WebGL2, put on headphones and go slowly. Walk with the keyboard (W/S or arrows, Shift to run, E to look closely at a work), with on-screen buttons or by holding and dragging on a touch screen, or with hand gestures through the webcam. For exhibitions, venues receive a local offline build running gallery mode (see the [Gallery rider](https://conspace-rooms.vercel.app/rider.html)).
+Open the site in a recent browser with WebGL2, put on headphones and go slowly. Walk with the keyboard (W/S or arrows, Shift to run, E to look closely at a work), with on-screen buttons or by holding and dragging on a touch screen, or with hand gestures through the webcam. For exhibitions, venues receive a local offline build running gallery mode (see the [Gallery rider](https://conspace.sinaida.eu/rider.html)).
 
 ## Privacy
 
@@ -35,4 +35,4 @@ No analytics, no accounts, no cookies: only four local browser settings stay on 
 
 ## More
 
-- [Specs](https://conspace-rooms.vercel.app/tech.html) · [Privacy](https://conspace-rooms.vercel.app/privacy.html) · [Source code](https://github.com/sinaida-space/conspace-rooms) · [llms.txt](https://conspace-rooms.vercel.app/llms.txt)
+- [Specs](https://conspace.sinaida.eu/tech.html) · [Privacy](https://conspace.sinaida.eu/privacy.html) · [Source code](https://github.com/sinaida-space/conspace-rooms) · [llms.txt](https://conspace.sinaida.eu/llms.txt)

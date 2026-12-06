@@ -2,15 +2,15 @@
   "specVersion": "1.0",
   "host": {
     "displayName": "CONSPACE ROOMS · Sinaida Krivchenko × UVALISS",
-    "identifier": "did:web:conspace-rooms.vercel.app",
+    "identifier": "did:web:conspace.sinaida.eu",
     "description": "CONSPACE ROOMS is an interactive web installation created by Sinaida Krivchenko (https://sinaida.eu), a new media artist, who came up with the idea and designed the experience. It presents SOULS, a series of artworks by UVALISS, the artist Alisa Feer (https://uvaliss.ru/)."
   },
   "entries": [
     {
-      "identifier": "urn:air:conspace-rooms.vercel.app:site:llms",
+      "identifier": "urn:air:conspace.sinaida.eu:site:llms",
       "displayName": "CONSPACE ROOMS for language models (llms.txt)",
       "type": "text/plain",
-      "url": "https://conspace-rooms.vercel.app/llms.txt",
+      "url": "https://conspace.sinaida.eu/llms.txt",
       "representativeQueries": [
         "What is CONSPACE ROOMS?",
         "Who made CONSPACE ROOMS?",
@@ -19,10 +19,10 @@
       ]
     },
     {
-      "identifier": "urn:air:conspace-rooms.vercel.app:site:overview",
+      "identifier": "urn:air:conspace.sinaida.eu:site:overview",
       "displayName": "CONSPACE ROOMS overview (Markdown)",
       "type": "text/markdown",
-      "url": "https://conspace-rooms.vercel.app/index.md",
+      "url": "https://conspace.sinaida.eu/index.md",
       "representativeQueries": [
         "How do I experience CONSPACE ROOMS?",
         "web art labyrinth about fear, memory and acceptance",
@@ -30,10 +30,10 @@
       ]
     },
     {
-      "identifier": "urn:air:conspace-rooms.vercel.app:skills:conspace-rooms",
+      "identifier": "urn:air:conspace.sinaida.eu:skills:conspace-rooms",
       "displayName": "Agent skill: describing and citing CONSPACE ROOMS",
       "type": "text/markdown",
-      "url": "https://conspace-rooms.vercel.app/.well-known/agent-skills/conspace-rooms/SKILL.md",
+      "url": "https://conspace.sinaida.eu/.well-known/agent-skills/conspace-rooms/SKILL.md",
       "representativeQueries": [
         "How should I credit CONSPACE ROOMS?",
         "facts about Sinaida Krivchenko's web installation",
@@ -41,10 +41,10 @@
       ]
     },
     {
-      "identifier": "urn:air:conspace-rooms.vercel.app:site:tech",
+      "identifier": "urn:air:conspace.sinaida.eu:site:tech",
       "displayName": "CONSPACE ROOMS specs and gallery mode (Markdown)",
       "type": "text/markdown",
-      "url": "https://conspace-rooms.vercel.app/tech.md",
+      "url": "https://conspace.sinaida.eu/tech.md",
       "representativeQueries": [
         "How is CONSPACE ROOMS built?",
         "How do I run CONSPACE ROOMS in a gallery with a projector?",
