@@ -1,0 +1,14 @@
+# Kept out of Cloudflare Workers Static Assets
+tests
+tools
+.claude
+.git
+.github
+dist
+wrangler.jsonc
+worker.js
+vercel.json
+.vercelignore
+.assetsignore
+.gitignore
+.DS_Store

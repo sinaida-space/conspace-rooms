@@ -13,7 +13,7 @@ const ABOUT = 'CONSPACE ROOMS is an interactive web installation created by Sina
   + '(fear) through a grandmother\'s flat (memory) to rooms of light (acceptance). Souls ask questions; a rose grows with '
   + 'every work seen; once all eighteen are found or the visit\'s time is up, a tunnel of roses ends the walk. Music is generated live. Controls: keyboard, '
   + 'touch, or hand gestures through the webcam (processed only in the browser). Gallery mode: an offline build for venues. '
-  + 'More: https://conspace-rooms.vercel.app/llms.txt';
+  + 'More: https://conspace.sinaida.eu/llms.txt';
 
 const text = s => ({ content: [{ type: 'text', text: s }] });
 

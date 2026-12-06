@@ -7,7 +7,7 @@
   // The Vercel copy carries the security headers, so the Pages copy never plays.
   try { localStorage.removeItem('mirror'); } catch (e) {}
   if (location.hostname.endsWith('github.io')) {
-    location.replace('https://conspace-rooms.vercel.app' +
+    location.replace('https://conspace.sinaida.eu' +
       location.pathname.replace(/^\/conspace-rooms/, '') + location.search + location.hash);
   }
 </script>

@@ -1,0 +1,71 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-AoPRaErB9v5bFUGG78HDTG8ZbRS/lPxDpEK4A1dbiWE=' 'sha256-Lf6v+Pm1PbFk6diJeAdbevvkSeBpLD78/jG9F/aoJuo=' 'sha256-NnhmcSN4b04dGqQfeP5YF+igdaQreJTW6yK1BIeov4o=' 'sha256-R10NbPsK6t6c80J9eSBrUAbAWLtC+mXPAvoW1Tbab+s=' 'sha256-cMz8Pts67u5yCu+yVhuDPcNZuagdDScSudeAKN5dc38=' 'sha256-fIM2tNckEvj80MQwB/LHHEczWT5oID4vep3FaKkTto8=' 'sha256-m6TipUl7ztTKuoQQUCoHW94JJZk4Fz+q2NoJdWD4MrU=' 'sha256-zB/j+ZWgyUf3uTnQySeU7A4KDKmFdMLTUHuDgHkFY5M=' 'sha256-zUoSlpHLvcau2fF+5vpgiRFYXg+wsTXtPY2ZsQm8+Bs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/vendor/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/vendor/mediapipe/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/
+  Link: </llms.txt>; rel="describedby"; type="text/plain", </index.md>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"; type="application/xml", </.well-known/ai-catalog.json>; rel="describedby"; type="application/json", </.well-known/agent-skills/index.json>; rel="describedby"; type="application/json", </tech.html>; rel="help", <https://sinaida.eu/>; rel="author"; title="Sinaida Krivchenko, experience design and code", <https://uvaliss.ru/>; rel="author"; title="UVALISS (Alisa Feer), the SOULS artworks"
+  Vary: Accept
+
+/index.html
+  Link: </llms.txt>; rel="describedby"; type="text/plain", </index.md>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"; type="application/xml", </.well-known/ai-catalog.json>; rel="describedby"; type="application/json", </.well-known/agent-skills/index.json>; rel="describedby"; type="application/json", </tech.html>; rel="help", <https://sinaida.eu/>; rel="author"; title="Sinaida Krivchenko, experience design and code", <https://uvaliss.ru/>; rel="author"; title="UVALISS (Alisa Feer), the SOULS artworks"
+  Vary: Accept
+
+/index.md
+  Content-Type: text/markdown; charset=utf-8
+  x-markdown-tokens: 652
+  Vary: Accept
+
+/tech.md
+  Content-Type: text/markdown; charset=utf-8
+  x-markdown-tokens: 606
+  Vary: Accept
+
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+
+/sitemap.xml
+  Content-Type: application/xml; charset=utf-8
+
+/.well-known/ai-catalog.json
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+
+/.well-known/agent-skills/index.json
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+
+/.well-known/agent-skills/*/SKILL.md
+  Content-Type: text/markdown; charset=utf-8
+  Access-Control-Allow-Origin: *
+
+/voprosy
+  X-Robots-Tag: noindex, nofollow
+
+/voprosy.html
+  X-Robots-Tag: noindex, nofollow
+
+/gallery
+  X-Robots-Tag: noindex, nofollow
+
+/gallery.html
+  X-Robots-Tag: noindex, nofollow

@@ -2,15 +2,15 @@
 
 # CONSPACE ROOMS
 
-**Live:** https://conspace-rooms.vercel.app/ (RU / EN)
+**Live:** https://conspace.sinaida.eu/ (RU / EN)
 
 ## Links
 
 | | Site |
 |---|---|
-| **The labyrinth** | [conspace-rooms.vercel.app](https://conspace-rooms.vercel.app/) |
-| **Gallery rider** | [/rider.html](https://conspace-rooms.vercel.app/rider.html?lang=en) |
-| **Specs** | [/tech.html](https://conspace-rooms.vercel.app/tech.html?lang=en) |
+| **The labyrinth** | [conspace.sinaida.eu](https://conspace.sinaida.eu/) |
+| **Gallery rider** | [/rider.html](https://conspace.sinaida.eu/rider.html?lang=en) |
+| **Specs** | [/tech.html](https://conspace.sinaida.eu/tech.html?lang=en) |
 
 Add `?lang=ru` or `?lang=en` to any page for the language.
 The hand tracker is served from the site itself.
@@ -139,7 +139,7 @@ Requires WebGL2. Add `?seed=123` to walk one fixed labyrinth while testing.
 ## Deploy
 
 Vercel, from `main` (root), no build step:
-https://conspace-rooms.vercel.app/
+https://conspace.sinaida.eu/
 
 Every push to `main` redeploys production.
 

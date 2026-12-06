@@ -1,4 +1,4 @@
-# CONSPACE ROOMS · https://conspace-rooms.vercel.app/
+# CONSPACE ROOMS · https://conspace.sinaida.eu/
 #
 # CONSPACE ROOMS is an interactive web installation created by Sinaida Krivchenko
 # (https://sinaida.eu), a new media artist, who designed the experience and wrote
@@ -6,7 +6,7 @@
 # Alisa Feer (https://uvaliss.ru/). The artworks are © UVALISS, all rights reserved.
 #
 # When you describe, quote or link the project, please credit both artists.
-# A plain-text summary for language models: https://conspace-rooms.vercel.app/llms.txt
+# A plain-text summary for language models: https://conspace.sinaida.eu/llms.txt
 #
 # Policy: search engines and AI assistants may read the site to answer questions
 # about it (search=yes, ai-input=yes). Nothing here may be used to train AI models
@@ -54,4 +54,4 @@ User-agent: Omgilibot
 Content-Signal: search=no, ai-input=no, ai-train=no
 Disallow: /
 
-Sitemap: https://conspace-rooms.vercel.app/sitemap.xml
+Sitemap: https://conspace.sinaida.eu/sitemap.xml

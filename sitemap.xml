@@ -3,35 +3,35 @@
      presenting SOULS, a series of artworks by UVALISS, the artist Alisa Feer (https://uvaliss.ru/). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>https://conspace-rooms.vercel.app/</loc>
+    <loc>https://conspace.sinaida.eu/</loc>
     <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://conspace-rooms.vercel.app/?lang=ru"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://conspace-rooms.vercel.app/?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://conspace.sinaida.eu/?lang=ru"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://conspace.sinaida.eu/?lang=en"/>
   </url>
   <url>
-    <loc>https://conspace-rooms.vercel.app/tech.html</loc>
+    <loc>https://conspace.sinaida.eu/tech.html</loc>
     <lastmod>2026-11-04</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://conspace-rooms.vercel.app/tech.html?lang=ru"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://conspace-rooms.vercel.app/tech.html?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://conspace.sinaida.eu/tech.html?lang=ru"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://conspace.sinaida.eu/tech.html?lang=en"/>
   </url>
   <url>
-    <loc>https://conspace-rooms.vercel.app/rider.html</loc>
+    <loc>https://conspace.sinaida.eu/rider.html</loc>
     <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://conspace-rooms.vercel.app/rider.html?lang=ru"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://conspace-rooms.vercel.app/rider.html?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://conspace.sinaida.eu/rider.html?lang=ru"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://conspace.sinaida.eu/rider.html?lang=en"/>
   </url>
   <url>
-    <loc>https://conspace-rooms.vercel.app/press.html</loc>
+    <loc>https://conspace.sinaida.eu/press.html</loc>
     <lastmod>2026-11-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://conspace-rooms.vercel.app/press.html?lang=ru"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://conspace-rooms.vercel.app/press.html?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://conspace.sinaida.eu/press.html?lang=ru"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://conspace.sinaida.eu/press.html?lang=en"/>
   </url>
 </urlset>
