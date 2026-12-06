@@ -8,7 +8,7 @@ import { mixZone, SoulStage } from './zones.js';
 import { createClip, clipSupported } from './clip.js';
 import { installBugReport, setBugSource, bugTick, bugFrame } from './bugreport.js';
 import { pollGamepad, startScreenPad } from './gamepad.js';
-import { startExhibit, loopMinutes } from './exhibit.js';
+import { startExhibit, loopMinutes, waitForExhibitStart } from './exhibit.js';
 import { pace } from './pace.js';
 import { createRituals } from './rituals.js';
 import { installConsoleEgg } from './consoleegg.js';
@@ -234,7 +234,8 @@ async function boot() {
   window.__app.frame = frame;   // dev hook: step the world by hand (headless checks, hidden tabs)
 
   const { mode, cameraStream, training } = GALLERY ? await gallery.waitForVisitor()
-    : DIRECT ? { mode: LOOP ? 'keys' : 'hands', cameraStream: null, training: false } : await ui.waitForEnter();
+    : LOOP ? (await waitForExhibitStart(), { mode: 'keys', cameraStream: null, training: false })
+    : DIRECT ? { mode: 'hands', cameraStream: null, training: false } : await ui.waitForEnter();
   document.body.classList.add('walking');   // from here a long press on a phone never selects anything (style.css)
   ui.hideWelcome();
   ui.showLoading();

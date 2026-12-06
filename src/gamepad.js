@@ -19,7 +19,7 @@ export const padIdleMs = () => performance.now() - lastInput;
 
 // The screens that sit over the walk or come before it: the D-pad (or the
 // left stick) moves between their buttons and A presses one, B means no.
-const SCREENS = '.dialog, #final-card, #farewell, #world-broken, #lang-gate, #cookie-gate, #welcome, #exhibit-modes';
+const SCREENS = '.dialog, #final-card, #farewell, #world-broken, #lang-gate, #cookie-gate, #welcome, #exhibit-modes, #exhibit-start';
 const shown = el => !el.classList.contains('hidden') && el.getClientRects().length > 0;
 function openScreen() {
   return [...document.querySelectorAll(SCREENS)].find(shown) || null;
