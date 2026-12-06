@@ -1,9 +1,11 @@
 {
-  "redirects": [
+  "routes": [
     {
-      "source": "/:path*",
-      "destination": "https://conspace.sinaida.eu/:path*",
-      "permanent": true
+      "src": "/(.*)",
+      "status": 301,
+      "headers": {
+        "Location": "https://conspace.sinaida.eu/$1"
+      }
     }
   ]
 }
