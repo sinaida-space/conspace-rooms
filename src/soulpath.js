@@ -103,6 +103,8 @@ const FEAR_MAX = 180;           // seconds in fear: the portal opens whatever ha
 const MEMORY_MAX = 240;         // seconds in grandmother's zone: the room counts as found and the way into the light opens
 const LIGHT_MAX = 360;          // seconds in the light: the ending plays; works not found stay unseen
 const WALK_MAX = 810;           // seconds from the first step: the ending plays wherever the walk is, so a visit stays under 15 minutes
+const FLY_ZONE = 5;             // seconds gliding through each unvisited zone before the time-up finale
+const FLY_SPEED = 4.2;          // m/s: smooth glide along the corridors during the time-up flythrough
 const FIND_NEAR = 3.0;           // metres: passing this close, looking its way, a thing counts as found
 const KEEP_STILL = 2, KEEP_LINGER = 9, KEEP_FALLBACK = 3;   // a question kept: seconds still, seconds it stays after; none kept: the last three asked
 const ROOM_STILL = 6;            // seconds standing still in grandmother's room before the clock strikes for you
@@ -529,6 +531,7 @@ export class SoulPath {
     this.chandeliers = createChandeliers(scene);   // grandmother's ice-glass chandeliers, red rooms only   // what each stage leaves along its corridors
     this.roses.set(0, t('rosesLabel', { n: 0, total: this.total }));
     this.finale = null;
+    this._flythrough = null;
     this.chunkStuff = new Map();    // chunk key -> { group, writings[], doors[], kitchen }
     // summoned portals: one plan per target stage (1 fear→memory, 2 →light),
     // set once by _summonPortal and rebuilt into whichever chunk owns it
@@ -1129,7 +1132,7 @@ export class SoulPath {
   }
 
   _askSoul(cat, room, time) {
-    if (this.finale) return;                            // the tunnel has risen: no more questions
+    if (this.finale || this._flythrough) return;        // the tunnel or time-up flythrough has begun: no more questions
     this._soulAt = time; this._walked = 0;
     const qs = t('soulQuestions')[cat];
     const order = this._soulOrder(cat, qs.length);
@@ -1562,7 +1565,7 @@ export class SoulPath {
       const a0 = p.west ? prev.x - p.x : prev.z - p.z, a1 = p.west ? cur.x - p.x : cur.z - p.z;
       const along = p.west ? cur.z - p.z : cur.x - p.x;
       if (!p.group.visible) continue;
-      if (Math.sign(a0) !== Math.sign(a1) && Math.abs(along) < p.span / 2 && p.target > this.stage.stage && !this._crossing) this._cross(p.target);
+      if (Math.sign(a0) !== Math.sign(a1) && Math.abs(along) < p.span / 2 && p.target > this.stage.stage && !this._crossing && !this._flythrough) this._cross(p.target);
     }
   }
 
@@ -1707,7 +1710,7 @@ export class SoulPath {
   // wherever the visitor is now, with the same whisper.
   _keepPortalNear(time) {
     const target = this.stage.stage + 1, plan = this.summonedPortals[target], P = this.player;
-    if (!plan || this._crossing || this.finale || P.locked) { this._portalLostAt = null; return; }
+    if (!plan || this._crossing || this.finale || this._flythrough || P.locked) { this._portalLostAt = null; return; }
     if (Math.hypot(plan.x - P.pos.x, plan.z - P.pos.y) < LOST_FAR || this._lineOfSight(P.pos.x, P.pos.y, plan.x, plan.z)) { this._portalLostAt = null; return; }
     this._portalLostAt ??= time;
     if (time - this._portalLostAt < LOST_FOR) return;
@@ -2718,7 +2721,7 @@ export class SoulPath {
     for (const r of list || []) { r.sprite.visible = false; r.tail.forEach(t => { t.visible = false; }); }
   }
   _askAccept(time) {
-    if (this.finale) return;
+    if (this.finale || this._flythrough) return;
     this._soulAt = time; this._walked = 0;
     const qs = t('acceptQuestions');
     const order = this._soulOrder(3, qs.length);
@@ -2982,7 +2985,7 @@ export class SoulPath {
     this._tickSouls(this.fearSouls, dt, time, speed, () => this._askFear(time));
   }
   _askFear(time) {
-    if (this.finale) return;
+    if (this.finale || this._flythrough) return;
     this._soulAt = time; this._walked = 0;
     const qs = t('fearSouls');
     const order = this._soulOrder(5, qs.length);
@@ -3130,15 +3133,75 @@ export class SoulPath {
     }, wait);
   }
 
-  // Time is up: the ending plays as 00000 does, but only the works the
-  // visitor really found count as seen.
+  // Time is up: if the walk has not yet reached acceptance, carry the visitor
+  // through each remaining zone (5 s glide per zone, via the portal crossing)
+  // before building the finale from acceptance. Only works really found count.
   _timeUpFinale() {
-    if (this.finale) return;
+    if (this.finale || this._flythrough) return;
     if (this.artworks.inspecting) this.artworks._closeInspect();
-    this.player.auto = null;
-    const wait = this.stage.set(2) ? 2600 : 0;          // the stage blend takes 2.5 s
-    this.post?.burst(1.4);
-    setTimeout(() => { if (!this.finale) this._beginFinale(); }, wait);
+    if (this.tour) this._toggleTour();
+    this._board = null;
+    const st = this.stage.stage;
+    if (st >= 2 && !this._crossing) {
+      this.player.auto = null;
+      this._beginFinale();
+      return;
+    }
+    const queue = [];
+    for (let next = st + 1; next <= 2; next++) queue.push(next);
+    const P = this.player;
+    P.auto = { kind: 'flythrough', yaw: P.yaw, vel: new THREE.Vector2(), hold: true };
+    this._flythrough = { queue, phase: 'next', t: 0, routeT: 0, path: [], dir: null, mark: null, prog: null };
+  }
+
+  _updateFlythrough(dt, time) {
+    const f = this._flythrough, P = this.player;
+    if (!f || this.finale) { this._flythrough = null; return; }
+    if (this._crossing) return;                         // wait until the black portal screen lifts onto the new zone
+    const auto = P.auto?.kind === 'flythrough' ? P.auto : (P.auto = { kind: 'flythrough', yaw: P.yaw, vel: new THREE.Vector2(), hold: true });
+    if (f.phase === 'next') {
+      if (!f.queue.length) {
+        this._flythrough = null;
+        this._beginFinale();
+        return;
+      }
+      const nextStage = f.queue.shift();
+      f.phase = 'glide'; f.t = 0; f.routeT = 0; f.path = []; f.dir = null; f.mark = null; f.prog = null;
+      auto.vel.set(0, 0);
+      this._cross(nextStage);
+      return;
+    }
+    // glide along open corridors for FLY_ZONE seconds so the visitor sees the zone
+    f.t += dt;
+    if (f.t >= FLY_ZONE) {
+      f.phase = 'next';
+      auto.vel.set(0, 0);
+      return;
+    }
+    P.pitch += (0 - P.pitch) * Math.min(1, dt * 2.2);   // level the gaze along the corridor
+    if (!f.dir) f.dir = [-Math.sin(P.yaw), -Math.cos(P.yaw)];
+    if (!f.mark || time - f.mark.t > 1.5) {
+      if (f.mark && Math.hypot(P.pos.x - f.mark.x, P.pos.y - f.mark.z) < 1) f.dir = [-f.dir[1], f.dir[0]];
+      f.mark = { x: P.pos.x, z: P.pos.y, t: time };
+    }
+    f.routeT -= dt;
+    if (f.routeT <= 0 || f.path.length < 2) {
+      f.routeT = 0.5;
+      const gi = cellOf(P.pos.x + f.dir[0] * 40), gj = cellOf(P.pos.y + f.dir[1] * 40);
+      f.path = this._route((i, j) => (i === gi && j === gj ? Infinity : -Math.hypot(i - gi, j - gj)), cellOf(P.pos.x), cellOf(P.pos.y), 12000);
+    }
+    if (!f.prog || Math.hypot(P.pos.x - f.prog.x, P.pos.y - f.prog.z) > 0.3) f.prog = { x: P.pos.x, z: P.pos.y, t: time };
+    else if (time - f.prog.t > 1.2 && f.path.length > 2) {
+      const [si, sj] = f.path[Math.min(3, f.path.length - 1)];
+      P.pos.set(centreOf(si), centreOf(sj)); f.prog = null; f.routeT = 0; return;
+    }
+    const k = Math.min(2, f.path.length - 1);
+    const tx = k > 0 ? centreOf(f.path[k][0]) - P.pos.x : f.dir[0];
+    const tz = k > 0 ? centreOf(f.path[k][1]) - P.pos.y : f.dir[1];
+    const tl = Math.hypot(tx, tz) || 1;
+    auto.yaw = Math.atan2(-tx, -tz);
+    auto.vel.set(tx / tl, tz / tl).multiplyScalar(FLY_SPEED);
+    if (tl < 0.4 && f.path.length) f.path.shift();
   }
 
   // ── guide ──────────────────────────────────────────────────────────────
@@ -4041,7 +4104,8 @@ export class SoulPath {
     this._fearHidden = this.stage.stage !== 0;
 
     // all the works seen: the arch of roses, once nothing else holds the view
-    if (!this.finale && this.seen.size >= this.total && !P.locked) this._beginFinale();
+    if (!this.finale && !this._flythrough && this.seen.size >= this.total && !P.locked) this._beginFinale();
+    if (this._flythrough) this._updateFlythrough(dt, time);
     if (this.finale) this._updateFinale(dt, time);
 
     // candles: flames breathe; the 8 nearest light the walls
