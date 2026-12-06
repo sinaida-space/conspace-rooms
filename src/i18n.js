@@ -27,6 +27,7 @@ const STRINGS = {
     aboutText: 'A~web installation built on~the SOULS series by~UVALISS. The series is~dedicated to~her grandmother and follows a~soul’s path from fear to~acceptance. Here that path becomes an~endless labyrinth: eighteen works hang on~its walls, and you meet them in~whatever order the corridors unfold.',
     expectTitle: 'What to~expect',
     expect: [
+      '3~levels inside: fear, memory, acceptance. Allow up~to~15~minutes.',
       'The corridors remember more than they show.',
       'The walls leave marks.',
       'Watch the candles and the light.',
@@ -472,6 +473,7 @@ const STRINGS = {
     aboutText: 'Веб-инсталляция по~серии SOULS художницы UVALISS. Серия посвящена её бабушке и~рассказывает о~пути души от~страха к~принятию. Здесь этот путь стал бесконечным лабиринтом: восемнадцать работ висят на~его стенах, и~ты встречаешь их в~том порядке, в~каком сложатся коридоры.',
     expectTitle: 'Чего ждать',
     expect: [
+      'Внутри 3~уровня: страх, память, принятие. На~прохождение уйдёт до~15~минут.',
       'Коридоры помнят больше, чем показывают.',
       'Стены оставляют знаки.',
       'Следи за~свечами и~светом.',

@@ -2,7 +2,7 @@
 // product · navigate · more. Rendered from one source so the pages never drift.
 // "~" in the strings stands for a non-breaking space.
 
-export const VERSION = 'v2.1';
+export const VERSION = 'v2.2';
 
 const COPY = {
   en: {
