@@ -7,13 +7,15 @@ import { t, applyStatic, setLang, langFromUrl, getLang } from './i18n.js';
 import { mixZone, SoulStage } from './zones.js';
 import { createClip, clipSupported } from './clip.js';
 import { installBugReport, setBugSource, bugTick, bugFrame } from './bugreport.js';
-import { pollGamepad } from './gamepad.js';
+import { pollGamepad, startScreenPad } from './gamepad.js';
+import { startExhibit, loopMinutes, waitForExhibitStart } from './exhibit.js';
 import { pace } from './pace.js';
 import { createRituals } from './rituals.js';
 import { installConsoleEgg } from './consoleegg.js';
 
 installBugReport();   // R R R anywhere: a picture of the state to screenshot and send
 installConsoleEgg();   // for the browser console: a hello, and sinaida.ask() for a question
+startScreenPad();      // the controller presses the buttons of the screens before the walk
 // F: full screen, on every screen and in every mode
 addEventListener('keydown', e => {
   if (keyCode(e) !== 'KeyF' || e.repeat || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
@@ -35,10 +37,13 @@ function galleryLocal() {
   return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 }
 // ?enter=hands: straight into a fresh labyrinth on gestures, no gates (after Тренировка)
-const DIRECT = !GALLERY && new URLSearchParams(location.search).get('enter') === 'hands' && langFromUrl();
+// ?enter=keys&loop=15: straight in on keys or a controller, starting over in a loop (exhibit.js)
+const ENTER = new URLSearchParams(location.search).get('enter');
+const LOOP = !GALLERY && loopMinutes() > 0;
+const DIRECT = !GALLERY && (ENTER === 'hands' || LOOP) && langFromUrl();
 // once only: a reload shows the gates again (the seed goes once world.js has read it)
 const dropParams = (...keys) => { const u = new URL(location.href); keys.forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u); };
-if (DIRECT) dropParams('enter');
+if (DIRECT && !LOOP) dropParams('enter');   // a loop keeps its address: each start over reads it again
 
 if (!caps.webgl2) {
   setLang(langFromUrl() || (GALLERY ? 'ru' : 'en'));
@@ -229,6 +234,7 @@ async function boot() {
   window.__app.frame = frame;   // dev hook: step the world by hand (headless checks, hidden tabs)
 
   const { mode, cameraStream, training } = GALLERY ? await gallery.waitForVisitor()
+    : LOOP ? (await waitForExhibitStart(), { mode: 'keys', cameraStream: null, training: false })
     : DIRECT ? { mode: 'hands', cameraStream: null, training: false } : await ui.waitForEnter();
   document.body.classList.add('walking');   // from here a long press on a phone never selects anything (style.css)
   ui.hideWelcome();
@@ -342,7 +348,7 @@ async function boot() {
   }
   if (!GALLERY) ui.showExperienceControls({
     onClip: window.__app.clip ? () => window.__app.clip.recording || window.__app.clip.start() : null,
-    onFinish: () => {
+    onFinish: LOOP ? null : () => {   // a loop is never ended from the walk, only started over
       if (player) player.locked = true;
       hands?.stop(); // release the camera and the detection loop, not just the view
       document.exitPointerLock?.();
@@ -352,6 +358,7 @@ async function boot() {
       ui.showFarewell();
     },
   });
+  if (LOOP) window.__app.exhibit = startExhibit();   // after the menu is wired: it takes the leaving buttons out
 
   // if the labyrinth cannot be built, say so gently and offer to try again,
   // instead of leaving the visitor in the dark
@@ -392,7 +399,7 @@ async function boot() {
   Promise.all([worldReady, handsReady]).then(() => {
     ui.hideLoading();
     if (GALLERY) gallery.watch();
-    if (DIRECT) dropParams('seed');
+    if (DIRECT && !LOOP) dropParams('seed');
     // Тренировка: the six gestures one at a time, while the walk begins (training.js)
     // and then a new labyrinth with a new seed, straight on gestures
     if (training && activeMode === 'hands' && player) import('./training.js').then(m => m.startTraining({
