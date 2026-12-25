@@ -60,7 +60,7 @@ never leaves your device.
 UVALISS (Alisa Feer) is a visual artist from Saint Petersburg exploring themes of light and
 darkness, childhood and dreams.
 
-- Sinaida: [sinaida.eu](https://sinaida.eu/) · [@sin.ai.da](https://www.instagram.com/sin.ai.da)
+- Sinaida: [sinaida.eu](https://sinaida.eu/) · [@theswansarenotwhattheyseem](https://www.instagram.com/theswansarenotwhattheyseem/)
 - UVALISS: [uvaliss.ru](https://uvaliss.ru/) · [@uvaliss](https://www.instagram.com/uvaliss/)
 
 ## Controls

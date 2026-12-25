@@ -65,7 +65,7 @@ export function renderFooter(lang, target = document.getElementById('site-footer
     <div class="footer-col">
       <h2>${c.more}</h2>
       <a href="https://sinaida.eu/" ${ext}>sinaida.eu</a>
-      <a href="https://www.instagram.com/sin.ai.da" ${ext}>@sin.ai.da</a>
+      <a href="https://www.instagram.com/theswansarenotwhattheyseem/" ${ext}>@theswansarenotwhattheyseem</a>
       <a href="https://uvaliss.ru/" ${ext}>uvaliss.ru</a>
       <a href="https://www.instagram.com/uvaliss/" ${ext}>@uvaliss</a>
       <a href="https://open.spotify.com/playlist/0145rQE2XluEkz3YWbEQLp?si=6c33fb59e0ad4ff4" ${ext}>${c.playlist}</a>
