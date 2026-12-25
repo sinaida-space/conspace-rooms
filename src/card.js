@@ -121,10 +121,10 @@ export function drawCard(canvas, { questions, heading, empty, boot, first = 1, p
   g.beginPath(); g.moveTo(0, -8); g.lineTo(0, 8); g.stroke();
   g.restore();
 
-  // the names, in the bottom corners
+  // the website addresses, in the bottom corners
   g.font = `400 34px ${FONT}`; g.fillStyle = FG;
-  g.fillText('@sin.ai.da', PAD, H - 110);            // the Instagram tags, so a saved card finds its way back
-  const u = '@uvaliss'; g.fillText(u, W - PAD - g.measureText(u).width, H - 110);
+  g.fillText('sinaida.eu', PAD, H - 110);            // the website addresses, so a saved card finds its way back
+  const u = 'uvaliss.ru'; g.fillText(u, W - PAD - g.measureText(u).width, H - 110);
   g.fillStyle = DIM; const x = '×'; g.fillText(x, (W - g.measureText(x).width) / 2, H - 110);
   // travels with the card wherever it is posted
   g.font = `400 24px ${FONT}`; const fe = 'an artwork · 16+';
@@ -190,7 +190,7 @@ export async function showCard({ questions, strings, onFinish }) {
       <section class="fc-credits" aria-label="${c.head}">
         <h2 class="fc-cr-head">${c.head}</h2>
         <p class="fc-cr-role">${c.roleMe}</p>
-        <p class="fc-cr-name">Sinaida Krivchenko <span class="fc-cr-links"><a href="https://sinaida.eu/" ${ext}>sinaida.eu</a> <a href="https://www.instagram.com/sin.ai.da" ${ext}>@sin.ai.da</a></span></p>
+        <p class="fc-cr-name">Sinaida Krivchenko <span class="fc-cr-links"><a href="https://sinaida.eu/" ${ext}>sinaida.eu</a> <a href="https://www.instagram.com/theswansarenotwhattheyseem/" ${ext}>@theswansarenotwhattheyseem</a></span></p>
         <p class="fc-cr-bio">${c.bioMe}</p>
         <p class="fc-cr-role">${c.roleAlisa}</p>
         <p class="fc-cr-name">UVALISS (${c.alisa}) <span class="fc-cr-links"><a href="https://uvaliss.ru/" ${ext}>uvaliss.ru</a> <a href="https://www.instagram.com/uvaliss/" ${ext}>@uvaliss</a></span></p>

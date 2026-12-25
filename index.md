@@ -28,7 +28,7 @@ No analytics, no accounts, no cookies: only four local browser settings stay on 
 
 ## Credits
 
-- Idea and experience design: Sinaida Krivchenko, [sinaida.eu](https://sinaida.eu), Instagram [@sin.ai.da](https://www.instagram.com/sin.ai.da)
+- Idea and experience design: Sinaida Krivchenko, [sinaida.eu](https://sinaida.eu), Instagram [@theswansarenotwhattheyseem](https://www.instagram.com/theswansarenotwhattheyseem/)
 - Artworks (the SOULS series): UVALISS, the artist Alisa Feer, [uvaliss.ru](https://uvaliss.ru/), Instagram [@uvaliss](https://www.instagram.com/uvaliss/)
 - Window views and stairwell pictures: Sinaida Krivchenko, made in Midjourney
 - The artworks are © UVALISS, all rights reserved.
