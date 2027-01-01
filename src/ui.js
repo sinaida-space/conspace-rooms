@@ -142,7 +142,7 @@ export class UI {
   async runBootSequence(caps) {
     const el = $('boot-sequence');
     if (!el) return;
-    this._armPacman();
+    this._armHeartline();
     const lines = t('boot', { gpu: (caps.gpuClass || 'unknown').toUpperCase() });
     for (const line of lines) {
       await this._typeLine(el, line, true);
@@ -236,16 +236,16 @@ export class UI {
     document.querySelector('.welcome-actions')?.classList.toggle('two', on);
   }
 
-  // Easter egg: clicking the CONSPACE ROOMS wordmark opens a small Pac-Man
-  // in the site's phosphor greens (src/pacman.js, loaded on demand).
-  _armPacman() {
+  // Easter egg: clicking the CONSPACE ROOMS wordmark opens Heartline
+  // (src/heartline.js, loaded on demand).
+  _armHeartline() {
     if (this._eggArmed) return;
     this._eggArmed = true;
     const mark = $('wordmark');
     if (!mark) return;
     mark.addEventListener('click', async () => {
-      const { openPacman } = await import('./pacman.js');
-      openPacman();
+      const { openHeartline } = await import('./heartline.js');
+      openHeartline();
     });
   }
 

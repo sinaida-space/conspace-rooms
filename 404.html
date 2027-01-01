@@ -73,9 +73,9 @@
 <script type="module">
   import { renderFooter } from './src/footer.js';
   renderFooter(document.documentElement.lang);
-  // the number is a door after all: behind it, a snake
+  // the number is a door after all: behind it, a small game
   document.querySelectorAll('.lost-code').forEach(b => b.addEventListener('click', () =>
-    import('./src/snake.js').then(m => m.openSnake())));
+    import('./src/heartline.js').then(m => m.openHeartline())));
 </script>
 </body>
 </html>

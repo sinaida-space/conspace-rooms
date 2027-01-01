@@ -158,23 +158,6 @@ body::after {
   background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
 }
 #wordmark:hover { color: var(--accent); }
-#pacman {
-  position: fixed; inset: 0; z-index: 40;
-  background: rgba(1, 8, 5, 0.97);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0.8em; padding: 16px; touch-action: none;
-}
-#pacman canvas { display: block; border-radius: 22px; box-shadow: 0 0 0 1px rgba(63,138,90,0.35), 0 0 60px rgba(57,255,106,0.1); }
-.pac-bar {
-  display: flex; justify-content: space-between; align-items: center; gap: 1em;
-  width: 100%; max-width: 40em; font-size: 0.9em;
-}
-.pac-close {
-  font: inherit; color: var(--fg); background: transparent; cursor: pointer;
-  border: 1px solid var(--dim); padding: 0.3em 0.8em;
-}
-.pac-close:hover { border-color: var(--accent); color: var(--accent); }
-.pac-hint { font-size: 0.8em; color: var(--dim); text-align: center; }
 #welcome h1 {
   font-size: clamp(1.8rem, 5vw, 3rem);
   letter-spacing: 0.08em;

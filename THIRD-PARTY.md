@@ -15,12 +15,14 @@ See LICENSE-ARTWORK.
 
 Copyright (c) 2010-2026 three.js authors. SPDX-License-Identifier: MIT
 https://github.com/mrdoob/three.js
+Full text in `vendor/three/LICENSE`.
 
 ## MediaPipe Tasks Vision — `vendor/mediapipe/`
 
 Version 0.10.35 with its WebAssembly runtime and the hand and face models.
 Copyright Google LLC. Licensed under Apache License 2.0.
 https://github.com/google-ai-edge/mediapipe
+Full text in `vendor/mediapipe/LICENSE`.
 
 ## Departure Mono — `assets/fonts/`
 

@@ -70,14 +70,14 @@ export function renderFooter(lang, target = document.getElementById('site-footer
       <a href="https://www.instagram.com/uvaliss/" ${ext}>@uvaliss</a>
       <a href="https://open.spotify.com/playlist/0145rQE2XluEkz3YWbEQLp?si=6c33fb59e0ad4ff4" ${ext}>${c.playlist}</a>
     </div>`;
-  // Easter egg: the version line looks like plain print, yet a click on it opens Snake
-  target.querySelector('.footer-version').addEventListener('click', openSnake);
+  // Easter egg: the version line looks like plain print, yet a click on it opens Heartline
+  target.querySelector('.footer-version').addEventListener('click', openHeartline);
   listenKonami(target);
 }
 
-const openSnake = () => import('./snake.js').then(m => m.openSnake());
+const openHeartline = () => import('./heartline.js').then(m => m.openHeartline());
 
-// ↑ ↑ ↓ ↓ ← → ← → B A opens Snake too, only while the footer is on screen, so
+// ↑ ↑ ↓ ↓ ← → ← → B A opens Heartline too, only while the footer is on screen, so
 // the arrows never fire it mid-walk. Letters by key position, any layout.
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
 let konamiOn = false;
@@ -86,9 +86,9 @@ function listenKonami(footer) {
   konamiOn = true;
   let i = 0;
   addEventListener('keydown', e => {
-    if (!footer.getClientRects().length || document.querySelector('.snake-modal')) { i = 0; return; }
+    if (!footer.getClientRects().length || document.querySelector('.heartline-modal')) { i = 0; return; }
     i = e.code === KONAMI[i] ? i + 1 : (e.code === KONAMI[0] ? 1 : 0);
-    if (i === KONAMI.length) { i = 0; openSnake(); }
+    if (i === KONAMI.length) { i = 0; openHeartline(); }
   });
 }
 
